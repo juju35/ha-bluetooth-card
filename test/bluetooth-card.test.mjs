@@ -121,6 +121,12 @@ test("a device sending the same data stays heard until Home Assistant says it is
   assert.equal(gone.stale, true);
   assert.equal(gone.level, "alert");
   assert.ok(gone.lastSeen);
+  // Off the range: no scanner hears it lately.
+  assert.equal(gone.heard.length, 0);
+  // An unregistered address gone for Home Assistant is forgotten.
+  bt.onAdvertisements({ remove: [{ address: "7F:12:9A:3B:44:01" }] }, NOW);
+  assert.ok(!bt.devicesOf(hass, { show_unregistered: true }, scanners, NOW).some((d) => d.address === "7F:12:9A:3B:44:01"));
+  assert.equal(bt.store.ads.has("7F:12:9A:3B:44:01"), false);
   // Heard again.
   bt.onAdvertisements({ add: [{ address: addr, source: "hci0", rssi: -70, time: NOW / 1000 }] }, NOW);
   assert.equal(of(NOW).stale, false);

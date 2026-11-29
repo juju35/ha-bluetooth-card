@@ -405,13 +405,18 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
   for (const address of addrs) {
     const device = bt.get(address) || null;
     const ad = store.ads.get(address) || null;
+    // An address outside the registry that Home Assistant no longer hears (a phone's rotating address…): forgotten.
+    if (!device && ad?.gone) {
+      store.ads.delete(address);
+      continue;
+    }
     const name = device?.name_by_user || device?.name || ad?.name || address;
     if (exclude.has(address) || exclude.has(String(name).toUpperCase()) || (device && exclude.has(String(device.id).toUpperCase()))) continue;
     const main = device ? mainEntity(hass, device.id) : null;
     const time = ad?.time ?? null;
     const stale = !ad || !!ad.gone;
     const via = connected.get(address) || null;
-    const heard = ad
+    const heard = !stale
       ? [...ad.seen.entries()]
           .filter(([, v]) => now - v.time <= HEARD_MS || v === ad.seen.get(ad.source))
           .map(([source, v]) => ({ source, rssi: v.rssi, time: v.time, name: byScanner.get(source)?.name || source, online: byScanner.get(source)?.online ?? true }))
@@ -464,7 +469,7 @@ export const summaryOf = (scanners, devices) => {
     proxies: scanners.filter((s) => s.kind !== "local").length,
     devices: devices.length,
     heard: devices.filter((d) => !d.stale).length,
-    all: store.ads.size,
+    all: [...store.ads.values()].filter((d) => !d.gone).length,
     missing,
     weak,
     connected,
