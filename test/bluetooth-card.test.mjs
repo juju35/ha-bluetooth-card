@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { mockHass, NOW } from "../scripts/screenshots/mock.mjs";
-import { load } from "./load.mjs";
+import { load, timers } from "./load.mjs";
 
 const bt = load([
   "normMac",
@@ -10,6 +10,8 @@ const bt = load([
   "subscribe",
   "unsubscribe",
   "onAdvertisements",
+  "subscribeAdvertisements",
+  "REFRESH_MS",
   "onScannerDetails",
   "onAllocations",
   "onEntries",
@@ -104,6 +106,95 @@ test("the devices: registered ones heard or not, their best scanner, connection,
   // Unregistered addresses on request only.
   assert.ok(bt.devicesOf(hass, { show_unregistered: true }, scanners, NOW).length > 10);
   assert.equal(bt.devicesOf(hass, { exclude: ["Toothbrush"] }, scanners, NOW).length, 9);
+});
+
+test("a device sending the same data stays heard until Home Assistant says it is gone (#4)", async () => {
+  const hass = await withData({ healthy: true });
+  const scanners = bt.scannersOf(hass, {});
+  const addr = "A4:C1:38:5D:2E:91";
+  const name = "Bedroom thermometer";
+  const of = (now) => bt.devicesOf(hass, {}, scanners, now).find((d) => d.name === name);
+  // No new advertisement for an hour (same reading): still heard.
+  assert.equal(of(NOW + 3600 * 1000).stale, false);
+  // Gone for Home Assistant: not heard, with the time it was last heard.
+  bt.onAdvertisements({ remove: [{ address: addr.toLowerCase() }] }, NOW);
+  const gone = of(NOW);
+  assert.equal(gone.stale, true);
+  assert.equal(gone.level, "alert");
+  assert.ok(gone.lastSeen);
+  // Off the range: no scanner hears it lately.
+  assert.equal(gone.heard.length, 0);
+  // An unregistered address gone for Home Assistant is forgotten.
+  bt.onAdvertisements({ remove: [{ address: "7F:12:9A:3B:44:01" }] }, NOW);
+  assert.ok(!bt.devicesOf(hass, { show_unregistered: true }, scanners, NOW).some((d) => d.address === "7F:12:9A:3B:44:01"));
+  assert.equal(bt.store.ads.has("7F:12:9A:3B:44:01"), false);
+  // Heard again.
+  bt.onAdvertisements({ add: [{ address: addr, source: "hci0", rssi: -70, time: NOW / 1000 }] }, NOW);
+  assert.equal(of(NOW).stale, false);
+  // A new subscription's first answer is Home Assistant's whole history: an address left out is gone.
+  bt.onAdvertisements({ add: [] }, NOW, true);
+  assert.equal(of(NOW).stale, true);
+});
+
+test("the advertisements are subscribed to again, the first answer of each subscription read as a snapshot", async () => {
+  const calls = [];
+  const conn = {
+    subscribeMessage: async (cb, msg) => {
+      const sub = { cb, msg, closed: false };
+      calls.push(sub);
+      return () => {
+        sub.closed = true;
+      };
+    },
+  };
+  bt.store.ads.clear();
+  const close = await bt.subscribeAdvertisements(conn);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].msg.type, "bluetooth/subscribe_advertisements");
+  calls[0].cb({ add: [{ address: "11:22:33:44:55:66", source: "hci0", rssi: -60, time: NOW / 1000 }] });
+  // Not the first answer any more: an add without the address does not make it gone.
+  calls[0].cb({ add: [] });
+  assert.equal(bt.store.ads.get("11:22:33:44:55:66").gone, false);
+  close();
+  assert.equal(calls[0].closed, true);
+});
+
+test("every REFRESH_MS a new advertisement subscription opens, then the previous one closes; none after closing", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const saved = { ...timers };
+  timers.setInterval = (...a) => setInterval(...a);
+  timers.clearInterval = (t) => clearInterval(t);
+  try {
+    const calls = [];
+    const conn = {
+      subscribeMessage: async (cb) => {
+        const sub = { cb, closed: false };
+        calls.push(sub);
+        return () => {
+          sub.closed = true;
+        };
+      },
+    };
+    bt.store.ads.clear();
+    const close = await bt.subscribeAdvertisements(conn);
+    calls[0].cb({ add: [{ address: "11:22:33:44:55:66", source: "hci0", rssi: -60, time: NOW / 1000 }] });
+    mock.timers.tick(bt.REFRESH_MS);
+    for (let i = 0; i < 5; i++) await settle();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].closed, true);
+    assert.equal(calls[1].closed, false);
+    // The new subscription's first answer is a snapshot: the address it leaves out is gone.
+    calls[1].cb({ add: [] });
+    assert.equal(bt.store.ads.get("11:22:33:44:55:66").gone, true);
+    close();
+    assert.equal(calls[1].closed, true);
+    mock.timers.tick(bt.REFRESH_MS * 3);
+    for (let i = 0; i < 5; i++) await settle();
+    assert.equal(calls.length, 2);
+  } finally {
+    Object.assign(timers, saved);
+    mock.timers.reset();
+  }
 });
 
 test("the summary: scanners up, slots, issues (a scanner offline, a device not heard)", async () => {
