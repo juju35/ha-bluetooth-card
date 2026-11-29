@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0 - 2026-11-29
+
+### Features
+- First release: a **Bluetooth Card** and a **Bluetooth Mini Card** (`custom:bluetooth-card`, `custom:bluetooth-mini-card`) for Home Assistant's Bluetooth integration.
+- Animated 90 px banner: a Bluetooth scanner and its range rings linked to six devices, packets on the links and on a blue radio strip; connected, weak and lost links drawn apart; day and night, or `illustration: false` for a classic header.
+- Devices tab, as on the Zigbee and Matter cards: status chips (scanners online, scanner offline, not heard, slots full), sub-tabs with counts (All, Scanners, Devices, Attention) and 56 px tiles for the scanners (connection slots, kind, unavailable) and the Bluetooth devices of the registry (signal, connected, weak, not heard), issues first, then Show all.
+- Range tab, in place of a network map: the devices a scanner heard lately on a radar by signal strength, and the detail of a device (its scanner, and **Heard by** when more than one scanner heard it lately) with a link to its device page.
+- Mini card with chips and a detail button that unfolds the full card.
+- Options `sort`, `default_tab`, `columns`, `max_devices`, `weak_rssi`, `show_range`, `show_unregistered`, `exclude`, `exclude_scanners`, `show_title`, `show_subtitle`, `illustration`, `illustration_theme`, `zoom`, `language`; visual editors for both cards.
+- 22 languages: en, fr, de, es, it, nl, pt, pl, sr, sr-Latn, ro, da, sv, bg, ru, uk, hu, sk, cs, sl, lv, el.
