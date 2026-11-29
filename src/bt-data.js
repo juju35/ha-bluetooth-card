@@ -9,8 +9,9 @@ import { num } from "./helpers.js";
 // therefore "not heard" only once Home Assistant says it disappeared (its own delay, learnt from the device's
 // advertising interval, 15 minutes at most for a device that only advertises), and the advertisements are subscribed
 // to again every REFRESH_MS: the first answer of a subscription is Home Assistant's whole history, with the time each
-// device was last heard.
-export const REFRESH_MS = 5 * 60 * 1000;
+// device was last heard and the scanner that hears it best (so a scanner taking over a device sending the same data
+// shows up under Heard by).
+export const REFRESH_MS = 60 * 1000;
 // A scanner that heard a device within this delay is listed under "Heard by".
 export const HEARD_MS = 5 * 60 * 1000;
 // "aa:bb:cc:dd:ee:ff" → "AA:BB:CC:DD:EE:FF"; anything else as it is.

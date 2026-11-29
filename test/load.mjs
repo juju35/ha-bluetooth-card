@@ -3,6 +3,10 @@
 import vm from "node:vm";
 import { source } from "./source.mjs";
 
+// The card's intervals do nothing by default (they would keep the test process alive); a test may route them to
+// node:test's mock timers.
+export const timers = { setInterval: () => 0, clearInterval() {} };
+
 export const load = (names) => {
   const src = source;
   class HTMLElement {
@@ -63,8 +67,8 @@ export const load = (names) => {
         this.last = path;
       },
     },
-    setInterval: () => 0,
-    clearInterval() {},
+    setInterval: (...a) => timers.setInterval(...a),
+    clearInterval: (t) => timers.clearInterval(t),
     setTimeout,
     clearTimeout,
     Intl,

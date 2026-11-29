@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { mockHass, NOW } from "../scripts/screenshots/mock.mjs";
-import { load } from "./load.mjs";
+import { load, timers } from "./load.mjs";
 
 const bt = load([
   "normMac",
@@ -11,6 +11,7 @@ const bt = load([
   "unsubscribe",
   "onAdvertisements",
   "subscribeAdvertisements",
+  "REFRESH_MS",
   "onScannerDetails",
   "onAllocations",
   "onEntries",
@@ -156,6 +157,44 @@ test("the advertisements are subscribed to again, the first answer of each subsc
   assert.equal(bt.store.ads.get("11:22:33:44:55:66").gone, false);
   close();
   assert.equal(calls[0].closed, true);
+});
+
+test("every REFRESH_MS a new advertisement subscription opens, then the previous one closes; none after closing", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const saved = { ...timers };
+  timers.setInterval = (...a) => setInterval(...a);
+  timers.clearInterval = (t) => clearInterval(t);
+  try {
+    const calls = [];
+    const conn = {
+      subscribeMessage: async (cb) => {
+        const sub = { cb, closed: false };
+        calls.push(sub);
+        return () => {
+          sub.closed = true;
+        };
+      },
+    };
+    bt.store.ads.clear();
+    const close = await bt.subscribeAdvertisements(conn);
+    calls[0].cb({ add: [{ address: "11:22:33:44:55:66", source: "hci0", rssi: -60, time: NOW / 1000 }] });
+    mock.timers.tick(bt.REFRESH_MS);
+    for (let i = 0; i < 5; i++) await settle();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].closed, true);
+    assert.equal(calls[1].closed, false);
+    // The new subscription's first answer is a snapshot: the address it leaves out is gone.
+    calls[1].cb({ add: [] });
+    assert.equal(bt.store.ads.get("11:22:33:44:55:66").gone, true);
+    close();
+    assert.equal(calls[1].closed, true);
+    mock.timers.tick(bt.REFRESH_MS * 3);
+    for (let i = 0; i < 5; i++) await settle();
+    assert.equal(calls.length, 2);
+  } finally {
+    Object.assign(timers, saved);
+    mock.timers.reset();
+  }
 });
 
 test("the summary: scanners up, slots, issues (a scanner offline, a device not heard)", async () => {

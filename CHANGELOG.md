@@ -3,7 +3,8 @@
 ## 1.0.1 - 2026-11-29
 
 ### Fixes
-- Battery devices no longer show « not heard » while Home Assistant still hears them (#4): Home Assistant passes on an advertisement only when its content changes, so a sensor sending the same reading looked silent after 15 minutes. A device is now « not heard » only once Home Assistant reports it gone (its own delay, learnt from the device's advertising interval), and the card asks Home Assistant again every 5 minutes when each device was last heard.
+- Battery devices no longer show « not heard » while Home Assistant still hears them (#4): Home Assistant passes on an advertisement only when its content changes, so a sensor sending the same reading looked silent after 15 minutes. A device is now « not heard » only once Home Assistant reports it gone (its own delay, learnt from the device's advertising interval), and the card asks Home Assistant again every minute when each device was last heard and which scanner hears it best, which also keeps « last seen » and **Heard by** up to date for devices sending the same data.
+- A device gone for Home Assistant is off the range, and an address outside the registry that is gone is forgotten (no pile-up of rotating addresses with `show_unregistered`).
 
 ## 1.0.0 - 2026-11-29
 
