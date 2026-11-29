@@ -1,6 +1,6 @@
 {
   "name": "ha-bluetooth-card",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Bluetooth card for Home Assistant: adapters and Bluetooth proxies, connection slots, every device heard with its signal, and a range view, under an animated banner.",
   "repository": {
     "type": "git",

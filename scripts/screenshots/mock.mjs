@@ -114,6 +114,8 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
         else if (msg.type === "bluetooth/subscribe_connection_allocations") cb(allocations);
         else if (msg.type === "bluetooth/subscribe_advertisements") {
           cb({ add: ads });
+          // The garage door sensor is gone for Home Assistant (unless `healthy`).
+          if (!healthy) cb({ remove: [{ address: DEVICES.find((d) => d.id === "dev_door").address }] });
         }
         return () => {};
       },

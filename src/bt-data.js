@@ -4,9 +4,13 @@
 import { ICONS } from "./core.js";
 import { num } from "./helpers.js";
 
-// A device not heard for this long is "not heard" (Home Assistant's own delay before a non-connectable device goes
-// unavailable is 15 minutes).
-export const STALE_MS = 15 * 60 * 1000;
+// Home Assistant passes on an advertisement only when its content changes: a device that keeps sending the same
+// data (a battery sensor whose reading holds) is still heard, but no new advertisement reaches the card. A device is
+// therefore "not heard" only once Home Assistant says it disappeared (its own delay, learnt from the device's
+// advertising interval, 15 minutes at most for a device that only advertises), and the advertisements are subscribed
+// to again every REFRESH_MS: the first answer of a subscription is Home Assistant's whole history, with the time each
+// device was last heard.
+export const REFRESH_MS = 5 * 60 * 1000;
 // A scanner that heard a device within this delay is listed under "Heard by".
 export const HEARD_MS = 5 * 60 * 1000;
 // "aa:bb:cc:dd:ee:ff" → "AA:BB:CC:DD:EE:FF"; anything else as it is.
@@ -38,7 +42,7 @@ export const store = {
   unsubs: [],
   denied: false,
   failed: false,
-  // address → { address, name, rssi, source, connectable, time, txPower, seen: Map(source → { rssi, time }) }
+  // address → { address, name, rssi, source, connectable, time, txPower, gone, seen: Map(source → { rssi, time }) }
   ads: new Map(),
   // source → { source, name, adapter, connectable, type, online, since, first }
   scanners: new Map(),
@@ -66,7 +70,12 @@ export const bump = (now = false) => {
   if (!store.bumpTimer) store.bumpTimer = setTimeout(run, 2000);
 };
 
-export const onAdvertisements = (msg, now = Date.now()) => {
+// `snapshot`: the first answer of a subscription, every address Home Assistant knows — the ones left out are gone.
+export const onAdvertisements = (msg, now = Date.now(), snapshot = false) => {
+  if (snapshot) {
+    const known = new Set((msg?.add || []).filter((ad) => ad?.address).map((ad) => normMac(ad.address)));
+    for (const [address, d] of store.ads) if (!known.has(address)) d.gone = true;
+  }
   for (const ad of msg?.add || []) {
     if (!ad?.address) continue;
     const address = normMac(ad.address);
@@ -80,9 +89,14 @@ export const onAdvertisements = (msg, now = Date.now()) => {
     d.connectable = !!ad.connectable;
     d.time = time;
     d.txPower = num(ad.tx_power);
+    d.gone = false;
     if (d.rssi !== null) d.seen.set(source, { rssi: d.rssi, time });
   }
-  for (const r of msg?.remove || []) if (r?.address) store.ads.delete(normMac(r.address));
+  // Gone (Home Assistant no longer hears it): kept, with the time it was last heard.
+  for (const r of msg?.remove || []) {
+    const d = r?.address ? store.ads.get(normMac(r.address)) : null;
+    if (d) d.gone = true;
+  }
   bump();
 };
 
@@ -165,7 +179,7 @@ export const subscribe = (hass) => {
     sub("bluetooth/subscribe_scanner_details", onScannerDetails),
     sub("bluetooth/subscribe_scanner_state", onScannerState),
     sub("bluetooth/subscribe_connection_allocations", onAllocations),
-    sub("bluetooth/subscribe_advertisements", onAdvertisements),
+    subscribeAdvertisements(conn),
   ]).then((list) => {
     store.pending = false;
     store.unsubs = list.filter(Boolean);
@@ -179,13 +193,61 @@ export const subscribe = (hass) => {
       .then(onEntries, () => {});
 };
 
+// The advertisements, subscribed to again every REFRESH_MS (the new subscription first, then the old one closed).
+export const subscribeAdvertisements = (conn) => {
+  let current = null;
+  let closed = false;
+  const open = () =>
+    Promise.resolve()
+      .then(() => {
+        let first = true;
+        return conn.subscribeMessage(
+          (m) => {
+            onAdvertisements(m, Date.now(), first);
+            first = false;
+          },
+          { type: "bluetooth/subscribe_advertisements" },
+        );
+      })
+      .then((u) => {
+        if (closed) {
+          Promise.resolve()
+            .then(() => u())
+            .catch(() => {});
+          return null;
+        }
+        const old = current;
+        current = u;
+        if (old)
+          Promise.resolve()
+            .then(() => old())
+            .catch(() => {});
+        return u;
+      });
+  return open().then(
+    (u) => {
+      if (!u) return null;
+      const timer = setInterval(() => open().catch(() => {}), REFRESH_MS);
+      timer?.unref?.();
+      return () => {
+        closed = true;
+        clearInterval(timer);
+        const u2 = current;
+        current = null;
+        return u2?.();
+      };
+    },
+    () => null,
+  );
+};
+
 export const unsubscribe = (force = false) => {
   if (!force) store.subs = Math.max(0, store.subs - 1);
   if (store.subs > 0 || !store.unsubs.length) return;
   const list = store.unsubs;
   store.unsubs = [];
   // The scanners, their slots and modes come back whole with the next subscription: kept, a scanner that went
-  // offline meanwhile would stay online. The advertisements stay (their age tells a device not heard).
+  // offline meanwhile would stay online. The advertisements stay (a device not heard keeps the time it was last heard).
   store.scanners.clear();
   store.alloc.clear();
   store.mode.clear();
@@ -328,8 +390,8 @@ export const scannersOf = (hass, config = {}) => {
 };
 
 // Every device the card lists: the devices of the registry with a Bluetooth address (heard or not), and, with
-// `show_unregistered`, every other address heard. `level`: alert when a registered device has not been heard for
-// STALE_MS, warn when its signal is weaker than `weak_rssi`, else ok.
+// `show_unregistered`, every other address heard. `level`: alert when a registered device is not heard (never
+// heard since the card opened, or gone for Home Assistant), warn when its signal is weaker than `weak_rssi`, else ok.
 export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) => {
   const { bt } = btRegistry(hass);
   const weak = num(config.weak_rssi) ?? -85;
@@ -347,7 +409,7 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
     if (exclude.has(address) || exclude.has(String(name).toUpperCase()) || (device && exclude.has(String(device.id).toUpperCase()))) continue;
     const main = device ? mainEntity(hass, device.id) : null;
     const time = ad?.time ?? null;
-    const stale = !ad || time === null || now - time > STALE_MS;
+    const stale = !ad || !!ad.gone;
     const via = connected.get(address) || null;
     const heard = ad
       ? [...ad.seen.entries()]
