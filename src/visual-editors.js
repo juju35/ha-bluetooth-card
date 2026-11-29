@@ -6,7 +6,7 @@ import { lang, t } from "./helpers.js";
 // Options on by default (left out of the YAML while on), and off by default (left out while off).
 export const ON_BY_DEFAULT = ["show_title", "show_subtitle", "show_range", "illustration", "zoom"];
 export const OFF_BY_DEFAULT = ["show_unregistered"];
-export const DEFAULTS = { sort: "status", columns: 2, max_devices: 8, weak_rssi: -85, default_tab: "overview", illustration_theme: "auto" };
+export const DEFAULTS = { sort: "status", columns: 2, max_devices: 12, weak_rssi: -85, default_tab: "devices", illustration_theme: "auto" };
 export const LANGUAGES = [
   ["en", "English"], ["fr", "Français"], ["de", "Deutsch"], ["es", "Español"], ["sr", "Српски"], ["sr-Latn", "Srpski (latinica)"],
   ["it", "Italiano"], ["nl", "Nederlands"], ["pt", "Português (Portugal)"], ["pl", "Polski"], ["ro", "Română"], ["da", "Dansk"],
@@ -40,7 +40,7 @@ export class BluetoothCardEditor extends HTMLElement {
         name: "",
         schema: [
           { name: "sort", selector: { select: { mode: "dropdown", options: ["status", "signal", "name"].map((v) => ({ value: v, label: tr(`sort_${v}`) })) } } },
-          { name: "default_tab", selector: { select: { mode: "dropdown", options: ["overview", "range"].map((v) => ({ value: v, label: tr(`tab_${v}`) })) } } },
+          { name: "default_tab", selector: { select: { mode: "dropdown", options: ["devices", "range"].map((v) => ({ value: v, label: tr(`tab_${v}`) })) } } },
           { name: "columns", selector: { number: { min: 1, max: 4, step: 1, mode: "box" } } },
           { name: "max_devices", selector: { number: { min: 1, max: 100, step: 1, mode: "box" } } },
           { name: "weak_rssi", selector: { number: { min: -100, max: -50, step: 1, mode: "box", unit_of_measurement: "dBm" } } },

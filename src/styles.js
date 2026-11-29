@@ -141,85 +141,60 @@ export const FULL_STYLE = `
   .tab[aria-selected="true"] { color: var(--primary-text-color); border-bottom-color: var(--bt-accent); }
   .tab:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 
-  .content { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-  .section { font-size: 12px; font-weight: 500; line-height: 16px; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em;
-             display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 2px; }
-  .section .grow { flex: 1; }
+  /* ── Status chips under the tabs ── */
+  .status { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 10px 12px 0; min-width: 0; }
+  /* ── Sub-tabs with their counts, as on the Zigbee card ── */
+  .subtabs { display: flex; gap: 4px 18px; flex-wrap: wrap; padding: 6px 14px 0; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+  .stab { all: unset; cursor: pointer; padding: 8px 0 6px; font-size: 14px; line-height: 18px; color: var(--secondary-text-color); white-space: nowrap;
+          border-bottom: 2px solid transparent; }
+  .stab[aria-selected="true"] { color: var(--primary-text-color); border-bottom-color: var(--bt-accent); }
+  .stab:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 
-  /* ── Alert: a scanner offline ── */
-  .alertbar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border-radius: 10px; font-size: 12px; line-height: 16px;
-              background: color-mix(in srgb, var(--bt-warn) 14%, transparent); color: color-mix(in srgb, var(--bt-warn) 35%, var(--primary-text-color, #212121)); }
-  .alertbar .msg { flex: 1; min-width: 0; } .alertbar b { font-weight: 600; }
+  .content { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 
-  /* ── Four counters ── */
-  .counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .counter { border-radius: 10px; padding: 8px 4px; text-align: center; background: var(--secondary-background-color, #f1f1f1); min-width: 0; }
-  .counter .v { font-size: 18px; font-weight: 600; line-height: 22px; color: var(--primary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .counter .v small { font-size: 12px; font-weight: 500; color: var(--secondary-text-color); }
-  .counter .k { font-size: 11px; line-height: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @container (max-width: 300px) { .counters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-  /* ── Scanner tiles: the tile look of the ha-* cards, the slots and a 30 min activity curve at their foot ── */
+  /* ── Scanners and devices: 56 px tiles, the size of Home Assistant's Tile card ── */
   .grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; }
   @container (max-width: 389px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-  .tile { all: unset; position: relative; box-sizing: border-box; cursor: pointer; min-width: 0; display: flex; flex-direction: column;
-          border-radius: 10px; overflow: hidden; --t: var(--bt-ok); background: var(--secondary-background-color, #f1f1f1); transition: background .2s; }
+  .tile { all: unset; position: relative; box-sizing: border-box; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 10px;
+          padding: 8px 10px 8px 8px; border-radius: 10px; --t: var(--bt-ok); background: var(--secondary-background-color, #f1f1f1); transition: background .2s; }
+  .tile[role="button"] { cursor: pointer; }
   .tile.lvl-warn { --t: var(--bt-warn); } .tile.lvl-alert { --t: var(--bt-alert); }
+  /* The tile stays neutral: an issue shows on its icon, its state line and its status dot only. */
   .tile:hover { background: color-mix(in srgb, var(--t) 13%, var(--secondary-background-color, #f1f1f1)); }
   .tile:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
-  .trowx { display: flex; align-items: center; gap: 10px; padding: 8px 10px 4px 8px; min-width: 0; }
   .ic { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
         color: var(--t); background: color-mix(in srgb, var(--t) 16%, transparent); }
-  .lvl-ok .ic { color: var(--bt-accent); background: color-mix(in srgb, var(--bt-accent) 14%, transparent); }
+  .lvl-ok .ic { color: var(--primary-text-color); background: color-mix(in srgb, var(--bt-idle) 14%, transparent); }
   .ic .icon { width: 24px; height: 24px; }
   .ic ha-icon { --mdc-icon-size: 24px; }
   .sdot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--t);
           box-shadow: 0 0 0 2px var(--secondary-background-color, #f1f1f1); }
   .txt { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .tname { font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* A scanner's name goes on to a second line rather than be cut; only a name longer than two lines ends with "…". */
-  .tile .tname { white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-  .tstate { font-size: 12px; line-height: 1.25; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile.lvl-ok .tstate { color: color-mix(in srgb, var(--bt-ok) 60%, var(--primary-text-color, #212121)); }
-  .tile:not(.lvl-ok) .tstate { color: color-mix(in srgb, var(--t) 70%, var(--primary-text-color, #212121)); }
-  .tmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 0 8px; font-size: 11px; line-height: 16px;
-           color: var(--secondary-text-color); min-width: 0; }
-  .tmeta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .slots { display: inline-flex; gap: 2px; flex: none; }
-  .slots i { width: 10px; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--bt-idle) 35%, transparent); }
-  .slots i.on { background: var(--bt-accent); } .tile.lvl-warn .slots i.on { background: var(--bt-warn); }
-  .spark { display: block; width: 100%; height: 22px; margin-top: 2px; }
-  .spark polyline { fill: none; stroke: var(--bt-accent); stroke-opacity: .5; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-  .tile.lvl-alert .spark polyline { stroke: var(--bt-alert); }
-  .tile .sdot2 { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
-
-  /* ── Filters and device rows ── */
-  .filters { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; text-transform: none; letter-spacing: 0; }
-  .fbtn, .pill { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-                 font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; color: var(--secondary-text-color);
-                 box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
-  .fbtn[aria-pressed="true"], .pill[aria-pressed="true"] { color: var(--bt-accent); background: color-mix(in srgb, var(--bt-accent) 12%, transparent);
-                 box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bt-accent) 60%, transparent); }
-  .fbtn:focus-visible, .pill:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
-  .pill .pd { width: 6px; height: 6px; border-radius: 50%; background: var(--bt-ok); } .pill .pd.off { background: var(--bt-alert); }
-  .rows { display: flex; flex-direction: column; gap: 6px; }
-  .row { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; min-width: 0;
-         background: var(--secondary-background-color, #f1f1f1); --t: var(--bt-ok); }
-  .row:hover { background: color-mix(in srgb, var(--bt-accent) 10%, var(--secondary-background-color, #f1f1f1)); }
-  .row:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
-  .row .rd { width: 8px; height: 8px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--bt-idle) 70%, transparent); }
-  .row.conn .rd { background: var(--bt-accent); } .row.lvl-warn .rd { background: var(--bt-warn); } .row.lvl-alert .rd { background: var(--bt-alert); }
-  .row .rmeta { font-size: 11px; line-height: 14px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row.lvl-alert .rmeta { color: color-mix(in srgb, var(--bt-alert) 70%, var(--primary-text-color, #212121)); }
+  /* The name goes on to a second line rather than be cut; only a name longer than two lines ends with "…". */
+  .tname { font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--primary-text-color); overflow: hidden; overflow-wrap: break-word;
+           display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .tstate { font-size: 12px; line-height: 1.25; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; overflow-wrap: break-word; }
+  .tile:not(.lvl-ok) .tstate { color: var(--t); }
   .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; flex: none; }
   .bars i { width: 3px; border-radius: 1px; background: color-mix(in srgb, var(--bt-idle) 35%, transparent); }
   .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; } .bars i:nth-child(3) { height: 10px; } .bars i:nth-child(4) { height: 14px; }
   .bars.q4 i, .bars.q3 i:nth-child(-n+3) { background: var(--bt-ok); } .bars.q2 i:nth-child(-n+2) { background: var(--bt-warn); } .bars.q1 i:nth-child(1) { background: var(--bt-alert); }
-  .rssi { width: 62px; flex: none; text-align: right; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); white-space: nowrap; }
-  .more { all: unset; cursor: pointer; align-self: center; font-size: 12px; line-height: 16px; color: var(--secondary-text-color); padding: 2px 6px; border-radius: 6px; }
+  .rssi { flex: none; text-align: right; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); white-space: nowrap; }
+  .more { all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 16px;
+          color: var(--secondary-text-color); padding: 4px 6px; border-radius: 6px; }
+  .more .icon { width: 16px; height: 16px; }
   .more:hover { color: var(--primary-text-color); }
   .more:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .empty { padding: 4px 2px; font-size: 13px; color: var(--secondary-text-color); }
+
+  /* ── Range: scanner pills ── */
+  .pill { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+          font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; color: var(--secondary-text-color);
+          box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
+  .pill[aria-pressed="true"] { color: var(--bt-accent); background: color-mix(in srgb, var(--bt-accent) 12%, transparent);
+          box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bt-accent) 60%, transparent); }
+  .pill:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+  .pill .pd { width: 6px; height: 6px; border-radius: 50%; background: var(--bt-ok); } .pill .pd.off { background: var(--bt-alert); }
 
   /* ── Range: the devices around a scanner, by signal ── */
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -264,8 +239,6 @@ export const FULL_STYLE = `
   .btn:hover { background: color-mix(in srgb, var(--bt-accent) 22%, transparent); }
   .btn:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .btn .icon { width: 16px; height: 16px; }
-  .alertbar .btn { padding: 4px 10px; font-size: 12px; background: var(--card-background-color, #fff);
-                   color: color-mix(in srgb, var(--bt-warn) 35%, var(--primary-text-color, #212121)); }
 `;
 
 // The mini cards' chips row.

@@ -9,14 +9,14 @@ const pair = (file, extra = {}) => [
 export const FULL = 480;
 export const MINI = 400;
 export const SHOTS = [
-  // The full card, Overview: a proxy offline (alert, fallback devices), a device not heard, every slot of a proxy taken.
+  // The full card, Devices tab: a proxy offline, a device not heard, devices on fallback, every slot of a proxy taken.
   ...pair("card", { tag: "bluetooth-card", config: {} }),
   // Every scanner online, every device heard.
   ...pair("card-healthy", { tag: "bluetooth-card", config: {}, hass: { healthy: true } }),
   // The Range tab: the devices around the living room proxy, the front door lock selected (Heard by).
-  ...pair("card-range", { tag: "bluetooth-card", config: {}, clicks: ['.row[data-key="d-54:D2:72:A1:0C:3F"]'] }),
+  ...pair("card-range", { tag: "bluetooth-card", config: {}, clicks: ['.tile[data-key="d-54:D2:72:A1:0C:3F"]'] }),
   // The Range tab of the offline garden proxy: the devices it heard, now on the local adapter.
-  ...pair("card-range-offline", { tag: "bluetooth-card", config: {}, clicks: [".alertbar .btn"] }),
+  ...pair("card-range-offline", { tag: "bluetooth-card", config: {}, clicks: ['.tile[data-key="s-A8:42:E3:5C:31:07"]'] }),
   // Without the illustration.
   ...pair("card-classic", { tag: "bluetooth-card", config: { illustration: false } }),
   // The mini card, with issues and healthy, and the same card unfolded by its detail button.

@@ -66,7 +66,7 @@ const measure = async (cases) => {
         const click = (sel) => sr.querySelector(sel)?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
         if (c.zoom) click(".zoom");
         if (c.zoom) await frame();
-        if (c.range) click('.row[data-act="device"]');
+        if (c.range) click('.tile[data-act="device"]');
         if (c.range) await frame();
         const card = sr.querySelector("ha-card").getBoundingClientRect();
         const rect = (n) => n.getBoundingClientRect();

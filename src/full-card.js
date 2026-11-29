@@ -4,11 +4,11 @@
 // ---------------------------------------------------------------------------
 import { ICONS } from "./core.js";
 import { btLogo, esc, fmtLang, navigate, num, plural, svgIcon, t } from "./helpers.js";
-import { BUCKETS, devicesOf, scannersOf, store, subscribe, summaryOf, unsubscribe } from "./bt-data.js";
+import { devicesOf, scannersOf, store, subscribe, summaryOf, unsubscribe } from "./bt-data.js";
 import { morph, sceneSvg } from "./shadow-dom-patching.js";
 import { BANNER_STYLE, COMMON_STYLE, FULL_STYLE, textWidth } from "./styles.js";
 
-export const FILTERS = ["all", "connected", "weak", "missing"];
+export const FILTERS = ["all", "scanners", "devices", "attention"];
 export const KIND_ICONS = { local: "usb", esphome: "chip", shelly: "chip", proxy: "chip" };
 // A signal in 1 to 4 bars: −60, −70 and −82 dBm.
 export const quality = (rssi) => (rssi === null || rssi === undefined ? 0 : rssi > -60 ? 4 : rssi > -70 ? 3 : rssi > -82 ? 2 : 1);
@@ -317,108 +317,88 @@ export class BluetoothCard extends HTMLElement {
   }
 
   _curTab() {
-    if (this._config.show_range === false) return "overview";
-    return this._tab || (this._config.default_tab === "range" ? "range" : "overview");
+    if (this._config.show_range === false) return "devices";
+    return this._tab || (this._config.default_tab === "range" ? "range" : "devices");
   }
 
   _tabs() {
     if (this._config.show_range === false) return "";
     const cur = this._curTab();
-    return `<div class="tabs" role="tablist">${["overview", "range"]
+    return `<div class="tabs" role="tablist">${["devices", "range"]
       .map((k) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" aria-selected="${cur === k}">${esc(this._t(`tab_${k}`))}</button>`)
       .join("")}</div>`;
   }
 
-  // The first scanner offline, and how many devices it heard lately that another scanner now hears.
-  _alert() {
-    const off = this._scanners.find((s) => !s.online);
-    if (!off) return "";
-    const n = this._devices.filter((d) => d.fallback && d.heard.some((h) => h.source === off.source)).length;
-    const since = off.since ? this._t("for_dur", { d: this._duration(this._now() - off.since) }) : "";
-    const tail = n ? ` — ${esc(this._p("fallback_devices", n))}` : "";
-    const go = this._config.show_range === false ? "" : `<button class="btn" data-act="scanner" data-v="${esc(off.source)}">${esc(this._t("see_devices"))}</button>`;
-    return `<div class="alertbar" role="status"><span class="msg"><b>${esc(off.name)}</b> ${esc(this._t("unavailable_l"))}${since ? ` ${esc(since)}` : ""}${tail}</span>${go}</div>`;
-  }
-
-  _counters() {
+  // Status chips under the tabs, as on the Zigbee and Matter cards: scanners online, then the issues.
+  _statusRow() {
     const s = this._summary;
-    const cell = (v, k, small = "") => `<div class="counter"><div class="v">${esc(v)}${small ? `<small>/${esc(small)}</small>` : ""}</div><div class="k">${esc(this._t(k))}</div></div>`;
-    return `<div class="counters">
-      ${cell(this._num(s.up), "c_scanners", this._num(s.scanners))}
-      ${cell(this._num(s.heard), "c_devices", s.heard !== s.devices ? this._num(s.devices) : "")}
-      ${cell(this._num(s.slotsUsed), "c_slots", this._num(s.slotsTotal))}
-      ${cell(s.perMin === null ? "—" : this._num(s.perMin), "c_rate")}
-    </div>`;
-  }
-
-  _spark(counts) {
-    const max = Math.max(1, ...counts);
-    const pts = counts.map((v, i) => `${((i * 100) / (BUCKETS - 1)).toFixed(1)},${(20 - (v / max) * 17).toFixed(1)}`).join(" ");
-    return `<svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+    if (!s.scanners) return "";
+    const chips = [this._chip("ok", this._t("scanners_online", { n: this._num(s.up), total: this._num(s.scanners) }))];
+    if (s.offline) chips.push(this._chip("alert", this._p("scanners_offline", s.offline)));
+    if (s.missing) chips.push(this._chip("alert", this._p("not_heard_n", s.missing)));
+    if (s.full) chips.push(this._chip("warn", this._t("slots_full")));
+    return `<div class="status">${chips.join("")}</div>`;
   }
 
   _scannerState(s) {
     if (!s.online) return [this._t("unavailable"), s.since ? this._duration(this._now() - s.since) : ""].filter(Boolean).join(" · ");
-    if (s.full) return this._t("online_full");
-    return this._t("online");
+    if (s.slots.total) return this._t("slots_state", { n: this._num(s.slots.used), total: this._num(s.slots.total) });
+    return this._t(`kind_${s.kind}`);
   }
 
-  _scannerTile(s) {
-    const kind = this._t(`kind_${s.kind}`);
-    const mode = s.mode ? this._t(`mode_${s.mode}`) : "";
-    const slots = s.slots.total
-      ? `<span class="slots" role="img" aria-label="${esc(this._t("slots_of", { n: this._num(s.slots.used), total: this._num(s.slots.total) }))}">${Array.from(
-          { length: Math.min(8, s.slots.total) },
-          (_, i) => `<i class="${i < s.slots.used ? "on" : ""}"></i>`,
-        ).join("")}</span>`
-      : "";
-    const state = this._scannerState(s);
-    const label = [s.name, state, kind, mode].filter(Boolean).join(", ");
-    return `<div class="tile lvl-${s.level}" role="button" tabindex="0" data-key="s-${esc(s.source)}" data-act="scanner" data-v="${esc(s.source)}" aria-label="${esc(label)}">
-      <span class="trowx"><span class="ic">${svgIcon(ICONS[KIND_ICONS[s.kind]] || ICONS.chip)}</span>
-        <span class="txt"><span class="tname" title="${esc(s.name)}">${esc(s.name)}</span><span class="tstate">${esc(state)}</span></span></span>
-      <span class="tmeta"><span>${esc([kind, mode].filter(Boolean).join(" · "))}</span>${slots}</span>
-      ${this._spark(s.rate)}
-      <span class="sdot2"></span>
+  // A device's state line, short as on the Zigbee card: what is wrong, else its signal (and the connection).
+  _deviceState(d) {
+    if (d.stale) return d.lastSeen ? this._t("not_heard_for", { d: this._duration(this._now() - d.lastSeen) }) : this._t("not_heard");
+    const sig = d.rssi !== null ? this._dbm(d.rssi) : "";
+    if (d.weak) return [this._t("weak_signal"), sig].filter(Boolean).join(" · ");
+    return [d.connected ? this._t("connected_c") : "", sig].filter(Boolean).join(" · ");
+  }
+
+  // One 56 px tile, the look of the Matter / Zigbee / Z-Wave cards: icon with its status dot, name, state line,
+  // signal bars.
+  _tile(item) {
+    const scanner = item.type === "scanner";
+    const lvl = item.level === "na" ? "alert" : item.level;
+    const state = scanner ? this._scannerState(item) : this._deviceState(item);
+    const icon = scanner ? { path: ICONS[KIND_ICONS[item.kind]] || ICONS.chip } : item.icon;
+    const act = scanner ? ` data-act="scanner" data-v="${esc(item.source)}"` : this._config.show_range === false ? "" : ` data-act="device" data-v="${esc(item.address)}"`;
+    const rssi = !scanner && item.rssi !== null ? this._dbm(item.rssi) : "";
+    const label = [item.name, state, rssi].filter(Boolean).join(", ");
+    return `<div class="tile lvl-${lvl}"${act ? ` role="button" tabindex="0"${act}` : ""} data-key="${scanner ? "s" : "d"}-${esc(scanner ? item.source : item.address)}" aria-label="${esc(label)}">
+      <span class="ic">${this._iconHtml(icon)}<span class="sdot"></span></span>
+      <span class="txt"><span class="tname" title="${esc(item.name)}">${esc(item.name)}</span><span class="tstate">${esc(state)}</span></span>
+      ${scanner ? "" : this._bars(item.rssi)}
     </div>`;
   }
 
-  _filtered() {
-    const f = this._filter;
-    return this._devices.filter((d) => f === "all" || (f === "connected" && d.connected) || (f === "weak" && d.weak) || (f === "missing" && d.stale));
+  // Every tile, scanners first, then the devices; with sort: status, the issues first whatever their kind.
+  _items() {
+    const sc = this._scanners.map((x) => ({ ...x, type: "scanner" }));
+    const dv = this._devices.map((x) => ({ ...x, type: "device" }));
+    if ((this._config.sort || "status") !== "status") return [...sc, ...dv];
+    const rank = { alert: 0, na: 0, warn: 1, ok: 2 };
+    return [...sc, ...dv].map((x, i) => ({ x, i })).sort((a, b) => rank[a.x.level] - rank[b.x.level] || a.i - b.i).map(({ x }) => x);
   }
 
-  _deviceMeta(d) {
-    if (d.stale) return [d.model, d.lastSeen ? this._t("not_heard_for", { d: this._duration(this._now() - d.lastSeen) }) : this._t("not_heard")].filter(Boolean).join(" · ");
-    const via = d.sourceName ? `${d.sourceName}${d.fallback ? ` (${this._t("fallback")})` : ""}` : "";
-    return [d.model, d.connected ? this._t("connected") : "", via, d.lastSeen ? this._ago(d.lastSeen) : ""].filter(Boolean).join(" · ");
-  }
-
-  _deviceRow(d) {
-    const meta = this._deviceMeta(d);
-    const rssi = d.rssi !== null ? this._dbm(d.rssi) : "—";
-    const go = this._config.show_range === false ? "" : ` role="button" tabindex="0" data-act="device" data-v="${esc(d.address)}"`;
-    return `<div class="row lvl-${d.level}${d.connected ? " conn" : ""}" data-key="d-${esc(d.address)}"${go} aria-label="${esc([d.name, meta, rssi].join(", "))}">
-      <span class="rd"></span>
-      <span class="txt"><span class="tname" title="${esc(d.name)}">${esc(d.name)}</span><span class="rmeta">${esc(meta)}</span></span>
-      ${this._bars(d.rssi)}<span class="rssi">${esc(rssi)}</span>
-    </div>`;
-  }
-
-  _overview() {
-    const max = Math.max(1, Math.round(num(this._config.max_devices) ?? 8));
-    const list = this._filtered();
+  _devicesTab() {
+    const max = Math.max(1, Math.round(num(this._config.max_devices) ?? 12));
+    const items = this._items();
+    const of = { all: items, scanners: items.filter((x) => x.type === "scanner"), devices: items.filter((x) => x.type === "device"), attention: items.filter((x) => x.level !== "ok") };
+    const f = of[this._filter] ? this._filter : "all";
+    const list = of[f];
     const shown = this._showAll ? list : list.slice(0, max);
-    const filters = FILTERS.map((f) => `<button class="fbtn" data-act="filter" data-v="${f}" aria-pressed="${this._filter === f}">${esc(this._t(`f_${f}`))}</button>`).join("");
+    const tabs = FILTERS.map(
+      (k) => `<button class="stab" role="tab" data-act="filter" data-v="${k}" aria-selected="${f === k}">${esc(this._t(`f_${k}`))} · ${esc(this._num(of[k].length))}</button>`,
+    ).join("");
     const more =
       list.length > max
-        ? `<button class="more" data-act="more">${esc(this._showAll ? this._t("show_less") : this._t("show_all", { n: this._num(list.length) }))}</button>`
+        ? `<button class="more" data-act="more">${svgIcon(this._showAll ? ICONS.collapse : ICONS.expand)}<span>${esc(this._showAll ? this._t("show_less") : this._t("show_all", { n: this._num(list.length) }))}</span></button>`
         : "";
-    return `<div class="section">${esc(this._t("scanners"))}</div>
-      ${this._scanners.length ? `<div class="grid">${this._scanners.map((s) => this._scannerTile(s)).join("")}</div>` : `<div class="empty">${esc(this._t("no_scanners_long"))}</div>`}
-      <div class="section"><span>${esc(this._t("devices_h"))}</span><span class="grow"></span><span class="filters">${filters}</span></div>
-      ${shown.length ? `<div class="rows">${shown.map((d) => this._deviceRow(d)).join("")}</div>` : `<div class="empty">${esc(this._t("no_devices_filter"))}</div>`}
-      ${more}`;
+    return `<div class="subtabs" role="tablist">${tabs}</div>
+      <div class="content">
+        ${shown.length ? `<div class="grid">${shown.map((x) => this._tile(x)).join("")}</div>` : `<div class="empty">${esc(this._t(this._scanners.length ? "no_devices_filter" : "no_scanners_long"))}</div>`}
+        ${more}
+      </div>`;
   }
 
   // The scanner the range shows: the one chosen, else the online scanner hearing the most devices.
@@ -523,11 +503,8 @@ export class BluetoothCard extends HTMLElement {
       <ha-card style="--cols:${this._cols()}">
         ${this._header()}
         ${this._tabs()}
-        <div class="content">
-          ${this._alert()}
-          ${this._counters()}
-          ${tab === "range" ? this._range() : this._overview()}
-        </div>
+        ${this._statusRow()}
+        ${tab === "range" ? `<div class="content">${this._range()}</div>` : this._devicesTab()}
       </ha-card>`;
   }
 

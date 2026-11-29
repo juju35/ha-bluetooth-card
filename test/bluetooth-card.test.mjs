@@ -163,29 +163,35 @@ test("the scene: a lost device in red, a weak link amber, a connected link thick
   assert.doesNotMatch(bt.sceneSvg({}), /lost|weak|conn/);
 });
 
-test("the full card: banner, alert, counters, scanners and devices", async () => {
+test("the full card: banner, status chips, sub-tabs with counts, scanner and device tiles", async () => {
   const hass = await withData();
   const html = render(card(bt.BluetoothCard, {}, hass));
   const t = text(html);
   assert.match(t, /Bluetooth 2 issues/);
   assert.match(t, /1 adapter 4 proxies 10 devices/);
-  assert.match(t, /Garden proxy unavailable — 3 devices on fallback/);
-  assert.match(t, /4 \/5 Scanners up/);
-  assert.match(t, /4 \/9 Conn\. slots/);
-  assert.match(t, /Living room proxy Online · slots full/);
-  assert.match(t, /Garage door sensor SwitchBot Contact Sensor · not heard for 3 h/);
-  assert.match(t, /Show all · 10/);
+  assert.match(t, /Devices Range/);
+  assert.match(t, /4 \/ 5 online 1 scanner offline 1 not heard Slots full/);
+  assert.match(t, /All · 15 Scanners · 5 Devices · 10 Attention · 7/);
+  // Issues first: the offline proxy and the silent device lead.
+  assert.match(t, /Garden proxy Unavailable Garage door sensor not heard for 3 h Living room proxy 3 \/ 3 slots/);
+  assert.match(t, /Car key tag Weak signal · −88 dBm/);
+  assert.match(t, /Front door lock Connected · −64 dBm/);
+  assert.match(t, /Show all · 15/);
   assert.match(html, /class="badge s-alert"/);
 });
 
-test("filters, show all, and a device opening the Range tab with its detail", async () => {
+test("sub-tabs, show all, and a device opening the Range tab with its detail", async () => {
   const hass = await withData();
   const el = card(bt.BluetoothCard, {}, hass);
   render(el);
-  click(el, "filter", "connected");
+  click(el, "filter", "scanners");
   let t = text(render(el));
-  assert.match(t, /Front door lock/);
+  assert.match(t, /hci0/);
   assert.doesNotMatch(t, /Toothbrush/);
+  click(el, "filter", "attention");
+  t = text(render(el));
+  assert.match(t, /Garden proxy/);
+  assert.doesNotMatch(t, /Bedroom thermometer/);
   click(el, "filter", "all");
   click(el, "more");
   assert.match(text(render(el)), /Show less/);
@@ -212,6 +218,7 @@ test("show_range: false leaves the tabs out; the healthy pill", async () => {
   const hass = await withData({ healthy: true });
   const html = render(card(bt.BluetoothCard, { show_range: false }, hass));
   assert.doesNotMatch(html, /class="tabs"/);
+  assert.match(html, /class="subtabs"/);
   assert.match(text(html), /Bluetooth Healthy/);
 });
 
@@ -238,7 +245,7 @@ test("the mini card: chips, then the full card behind its detail button", async 
   assert.match(t, /1 not heard/);
   assert.match(t, /Slots full/);
   el._zoomed = true;
-  assert.match(text(render(el)), /Scanners up/);
+  assert.match(text(render(el)), /All · 15/);
 });
 
 test("every language has every English key, with the plural forms of its language", () => {

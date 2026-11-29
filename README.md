@@ -14,7 +14,7 @@
   <a href="https://www.bluetooth.com/"><img src="https://raw.githubusercontent.com/juju35/ha-bluetooth-card/main/images/bluetooth.svg" alt="Bluetooth" width="48"></a>
 </p>
 
-Your **Bluetooth** at a glance in Home Assistant: the local adapters and the Bluetooth proxies (ESPHome, Shelly…) that hear your devices, their connection slots and activity, every device with its signal, and a **range view** that places the devices around each scanner — under an animated banner where a Bluetooth scanner talks to its devices.
+Your **Bluetooth** at a glance in Home Assistant: the local adapters and the Bluetooth proxies (ESPHome, Shelly…) that hear your devices, their connection slots, every device with its signal, and a **range view** that places the devices around each scanner — under an animated banner where a Bluetooth scanner talks to its devices.
 
 The cards are built on top of Home Assistant's [Bluetooth integration](https://www.home-assistant.io/integrations/bluetooth/): add the card, and your scanners and Bluetooth devices are **found automatically**.
 
@@ -29,12 +29,10 @@ The cards are built on top of Home Assistant's [Bluetooth integration](https://w
 - Two cards: a full **Bluetooth Card** and a compact **Bluetooth Mini Card**, of type `custom:bluetooth-card` and `custom:bluetooth-mini-card`
 - An animated 90 px banner: a house section with a Bluetooth scanner at its centre, its range rings, and six devices linked to it (thermometer, watch, bulb, key tag, lock, door sensor), packets travelling along the links on a blue radio ground strip. A connected device has a thicker link; when devices hear weakly, a link turns amber and dashed; when a scanner is offline or a device is no longer heard, a device and its link turn red and the device blinks
 - The Bluetooth badge takes the colour of the status: blue when healthy, amber when every connection slot of a scanner is taken, red when a scanner is offline or a registered device is no longer heard, grey without any scanner. The status pill says the same (« Healthy », « Slots full », « 2 issues »)
-- Two tabs under the banner, **Overview** and **Range**
-- An alert when a proxy goes offline, with the number of devices now heard by another scanner (« on fallback ») and a button to see them
-- Four counters: scanners up, devices heard, connection slots used, advertisements a minute
-- **Scanners**: one tile per adapter or proxy — its kind (local adapter, ESPHome proxy, Shelly proxy), its scanning mode (active / passive), its connection slots, and a curve of its activity over the last 30 minutes at its foot; offline in red, every slot taken in amber. A click opens its range
-- **Devices**: every Bluetooth device of the device registry, its signal in bars and dBm, the scanner that hears it best, « connected » when a scanner holds a connection to it, « fallback » when it moved to another scanner because its usual one is offline, and « not heard for 3 h » in red when it went silent. Filters **All**, **Connected**, **Weak** and **Not heard**, the first ones then **Show all**
-- **Range**: the devices a scanner heard lately, placed on a radar by their signal (closer is stronger), connected ones linked to the centre, weak ones in red; a pill per scanner switches the view. A click on a device shows its detail: model, connection, last seen, and **Heard by** — every scanner that heard it in the last minutes with its signal — and a button to its device page
+- Two tabs under the banner, as on the Zigbee and Matter cards: **Devices** and **Range** (the range view takes the place of a network map)
+- Status chips under the tabs: **4 / 5 online**, **1 scanner offline** and **1 not heard** (red), **Slots full** (amber)
+- **Devices**: sub-tabs with their counts — **All**, **Scanners**, **Devices**, **Attention** — and one 56 px tile per scanner and per device, two per row, issues first. A scanner tile shows its connection slots (« 3 / 3 slots ») or its kind (« Shelly proxy »), « Unavailable » in red when offline; a device tile its signal (« −64 dBm », « Connected · −64 dBm »), « Weak signal · −88 dBm » in amber, « not heard for 3 h » in red, with signal bars. The first tiles, then **Show all**. A scanner opens its range, a device its detail
+- **Range**: the devices a scanner heard lately, placed on a radar by their signal (closer is stronger), connected ones linked to the centre, weak ones in red; a pill per scanner switches the view, and an offline proxy shows the devices it heard, now on another scanner. A click on a device shows its detail: model, connection, last seen, and **Heard by** — every scanner that heard it in the last minutes with its signal — and a button to its device page
 - Mini card: the same banner with the status pill, the scanners and devices counts and the issues as chips, and a detail button at the top right that unfolds the full card; a click anywhere outside the card folds it back
 - Night banner with the dark theme of Home Assistant (a light theme keeps the day banner after sunset), or forced with `illustration_theme`; `illustration: false` for a classic header with a round icon
 - Visual editor for both cards; options left at their default are kept out of the YAML
@@ -90,7 +88,7 @@ The Marketplace registers the dashboard resource for you (`/local/community/ha-b
 
 ### Visual editor
 
-Edit a dashboard, click **Add card** and search for **Bluetooth Card** or **Bluetooth Mini Card**. The scanners and devices are found by themselves; set the title, the sort order, the opening tab, the columns, the number of devices shown, the weak signal threshold, the banner theme, the parts to show and the language. The preview updates live, and options left at their default are kept out of the generated YAML. The mini card's editor also has the full card's options, used by its unfolded view. Only `exclude` and `exclude_scanners`, lists, are set in YAML.
+Edit a dashboard, click **Add card** and search for **Bluetooth Card** or **Bluetooth Mini Card**. The scanners and devices are found by themselves; set the title, the sort order, the opening tab, the columns, the number of tiles shown, the weak signal threshold, the banner theme, the parts to show and the language. The preview updates live, and options left at their default are kept out of the generated YAML. The mini card's editor also has the full card's options, used by its unfolded view. Only `exclude` and `exclude_scanners`, lists, are set in YAML.
 
 ### Minimal
 
@@ -110,9 +108,9 @@ title: Bluetooth
 show_title: true
 show_subtitle: true
 sort: status
-default_tab: overview
+default_tab: devices
 columns: 2
-max_devices: 8
+max_devices: 12
 weak_rssi: -85
 show_range: true
 show_unregistered: false
@@ -138,12 +136,12 @@ zoom: true
 | `title` | both | `Bluetooth` | Card title (the banner's name; the mini card's title) |
 | `show_title` | both | `true` | Show the title in the header; the status pill stays |
 | `show_subtitle` | both | `true` | Show the stats line under the title (adapters, proxies, devices) |
-| `sort` | both | `status` | Order of the devices: `status` (not heard, then weak, then connected and by signal), `signal` (strongest first) or `name` |
-| `default_tab` | both | `overview` | The tab the card opens on: `overview` or `range` |
-| `columns` | both | `2` | Scanner tiles per row (1 to 4); a card narrower than 390 px shows one per row |
-| `max_devices` | both | `8` | Devices listed before **Show all** |
-| `weak_rssi` | both | `-85` | A device heard below this signal (dBm) is weak (filter, amber dot, red on the radar) |
-| `show_range` | both | `true` | The **Range** tab; `false` keeps the overview alone, without tabs |
+| `sort` | both | `status` | Order of the tiles: `status` (issues first, scanners and devices together), `signal` (scanners, then the devices strongest first) or `name` |
+| `default_tab` | both | `devices` | The tab the card opens on: `devices` or `range` |
+| `columns` | both | `2` | Tiles per row (1 to 4); a card narrower than 390 px shows one per row |
+| `max_devices` | both | `12` | Tiles shown before **Show all** |
+| `weak_rssi` | both | `-85` | A device heard below this signal (dBm) is weak (amber tile, red on the radar) |
+| `show_range` | both | `true` | The **Range** tab; `false` keeps the devices alone, without tabs |
 | `show_unregistered` | both | `false` | Also list the addresses heard that are not in the device registry (phones, neighbours' tags…) |
 | `illustration` | both | `true` | The animated banner as header; `false` for a classic header with a round icon |
 | `illustration_theme` | both | `auto` | `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
@@ -172,7 +170,7 @@ A proxy offline and a device not heard — a device and its link turn red and bl
 
 ### Bluetooth Card
 
-Overview — a proxy offline (its devices on fallback), a device not heard, every slot of a proxy taken:
+Devices — a proxy offline, a device not heard, weak devices, every slot of a proxy taken; issues first:
 
 | Light | Dark |
 |---|---|
@@ -221,8 +219,6 @@ Unfolded with its detail button (top right; click it again or anywhere outside t
 
 The cards subscribe to the Bluetooth integration's websocket API once for the page, whatever the number of cards: the scanners that are online report their details (name, adapter, kind) and their scanning mode, the connectable ones their connection slots and the addresses they hold. The Bluetooth config entries list every scanner, so a proxy that went offline stays on the card, in red. A proxy is named « ESPHome » or « Shelly » from the maker of its own device in the registry.
 
-The activity curve and the advertisements a minute count the advertisements each scanner delivers, by minute, since the dashboard was opened (up to 30 minutes).
-
 ### Devices
 
 A device is a device of the registry with a Bluetooth connection (its address). Its signal and scanner are those of the last advertisement Home Assistant took for it — Home Assistant keeps the scanner that hears it best. **Heard by** lists every scanner that delivered an advertisement of the device in the last 5 minutes, strongest first. A device not heard for 15 minutes (Home Assistant's own delay for a device that only advertises) is « not heard »; one heard lately by a scanner that is now offline, and now by another, is « on fallback ». « Connected » means a scanner holds a connection to it.
@@ -233,7 +229,7 @@ The radar puts the scanner at its centre and each device it heard lately at a di
 
 ### Narrow cards
 
-The full card fits down to 8 columns of a sections view (about 208 px on a phone), the mini card down to 6 columns (about 156 px). Under 390 px the scanner tiles go one per row, under 300 px the counters two per row, and the banner keeps its sky and strip for its texts, without the scene. In a container sized by its content, the cards take a width of 400 px instead of collapsing.
+The full card fits down to 8 columns of a sections view (about 208 px on a phone), the mini card down to 6 columns (about 156 px). Under 390 px the tiles go one per row; under 300 px the banner keeps its sky and strip for its texts, without the scene. In a container sized by its content, the cards take a width of 400 px instead of collapsing.
 
 ## Development
 
