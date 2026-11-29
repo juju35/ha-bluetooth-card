@@ -49,8 +49,6 @@ export default {
   show_all: "Zobraziť všetky · {n}",
   show_less: "Zobraziť menej",
   no_devices_filter: "Žiadne zariadenie.",
-  connected: "pripojené",
-  fallback: "záloha",
   not_heard: "nepočuť",
   not_heard_for: "nepočuť už {d}",
   dur_s: "{n} s",

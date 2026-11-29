@@ -13,8 +13,6 @@ const bt = load([
   "onScannerDetails",
   "onAllocations",
   "onEntries",
-  "countAd",
-  "rateOf",
   "scannersOf",
   "devicesOf",
   "summaryOf",
@@ -35,7 +33,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 // A fresh store, filled with the mock's websocket answers as if a card had subscribed.
 const withData = async (opts = {}) => {
   const s = bt.store;
-  for (const m of [s.ads, s.scanners, s.alloc, s.mode, s.entries, s.rate]) m.clear();
+  for (const m of [s.ads, s.scanners, s.alloc, s.mode, s.entries]) m.clear();
   s.unsubs = [];
   s.subs = 0;
   s.pending = false;
@@ -44,7 +42,9 @@ const withData = async (opts = {}) => {
   const hass = mockHass(opts);
   bt.subscribe(hass);
   for (let i = 0; i < 10; i++) await settle();
-  bt.unsubscribe();
+  // Still subscribed (as a card on screen would be): closing would clear the scanners.
+  bt.store.subs = 0;
+  bt.store.unsubs = [];
   return hass;
 };
 const card = (Cls, config = {}, hass) => {
@@ -71,7 +71,7 @@ test("MAC addresses are normalised, and found in a config entry title", () => {
 
 test("the scanners: online ones from their details, offline ones from their config entries; kind, mode and slots", async () => {
   const hass = await withData();
-  const list = bt.scannersOf(hass, {}, NOW);
+  const list = bt.scannersOf(hass, {});
   assert.equal(list.length, 5);
   const by = Object.fromEntries(list.map((s) => [s.name, s]));
   assert.equal(by.hci0.kind, "local");
@@ -82,12 +82,12 @@ test("the scanners: online ones from their details, offline ones from their conf
   assert.deepEqual({ ...by["Living room proxy"].slots }, { used: 3, total: 3 });
   assert.equal(by["Living room proxy"].level, "warn");
   assert.equal(by["Kitchen Plus Plug"].mode, "passive");
-  assert.equal(bt.scannersOf(hass, { exclude_scanners: ["Garden proxy"] }, NOW).length, 4);
+  assert.equal(bt.scannersOf(hass, { exclude_scanners: ["Garden proxy"] }).length, 4);
 });
 
 test("the devices: registered ones heard or not, their best scanner, connection, Heard by and fallback", async () => {
   const hass = await withData();
-  const scanners = bt.scannersOf(hass, {}, NOW);
+  const scanners = bt.scannersOf(hass, {});
   const list = bt.devicesOf(hass, {}, scanners, NOW);
   assert.equal(list.length, 10);
   const by = Object.fromEntries(list.map((d) => [d.name, d]));
@@ -108,31 +108,38 @@ test("the devices: registered ones heard or not, their best scanner, connection,
 
 test("the summary: scanners up, slots, issues (a scanner offline, a device not heard)", async () => {
   const hass = await withData();
-  const scanners = bt.scannersOf(hass, {}, NOW);
-  const s = bt.summaryOf(scanners, bt.devicesOf(hass, {}, scanners, NOW), NOW);
+  const scanners = bt.scannersOf(hass, {});
+  const s = bt.summaryOf(scanners, bt.devicesOf(hass, {}, scanners, NOW));
   assert.equal(s.up, 4);
   assert.equal(s.scanners, 5);
   assert.equal(s.slotsUsed, 4);
   assert.equal(s.slotsTotal, 9);
   assert.equal(s.issues, 2);
   assert.equal(s.full, 1);
-  assert.ok(s.perMin > 0);
   const healthy = await withData({ healthy: true });
-  const hs = bt.scannersOf(healthy, {}, NOW);
-  const h = bt.summaryOf(hs, bt.devicesOf(healthy, {}, hs, NOW), NOW);
+  const hs = bt.scannersOf(healthy, {});
+  const h = bt.summaryOf(hs, bt.devicesOf(healthy, {}, hs, NOW));
   assert.equal(h.issues, 0);
   assert.equal(h.full, 0);
 });
 
-test("the activity buckets follow the advertisements' own time, a minute each", async () => {
+test("closing the last subscription forgets the scanners, slots and modes, keeps the advertisements", async () => {
   await withData();
-  const r = bt.rateOf("A8:42:E3:5C:10:4E", NOW);
-  assert.equal(r.counts.length, 30);
-  assert.ok(r.counts.slice(0, 29).every((n) => n > 0));
-  // The garden proxy went quiet 3 minutes ago.
-  const g = bt.rateOf("A8:42:E3:5C:31:07", NOW);
-  assert.ok(g.counts.slice(-3).every((n) => n === 0));
-  assert.ok(g.counts[0] > 0);
+  const s = bt.store;
+  s.subs = 1;
+  s.unsubs = [() => {}];
+  bt.unsubscribe();
+  assert.equal(s.scanners.size, 0);
+  assert.equal(s.alloc.size, 0);
+  assert.equal(s.mode.size, 0);
+  assert.ok(s.ads.size > 0);
+});
+
+test("a scanner without a type is local only for an hciN adapter", () => {
+  assert.equal(bt.scannerKind({ adapter: "hci1" }, null), "local");
+  assert.equal(bt.scannerKind({ adapter: "AA:BB:CC:DD:EE:FF", name: "Attic" }, null), "proxy");
+  assert.equal(bt.scannerKind({ type: "usb" }, null), "local");
+  assert.equal(bt.scannerKind({ type: "remote", name: "x" }, { manufacturer: "Shelly" }), "shelly");
 });
 
 test("a scanner removed from the details goes offline; allocations accept both shapes", async () => {
@@ -204,6 +211,16 @@ test("sub-tabs, show all, and a device opening the Range tab with its detail", a
   assert.match(html, /data-nav="\/config\/devices\/device\/dev_lock"/);
 });
 
+test("Heard by only with two scanners or more; the scanner otherwise in the detail line", async () => {
+  const hass = await withData();
+  const el = card(bt.BluetoothCard, {}, hass);
+  render(el);
+  click(el, "device", "60:4B:5A:2C:11:08");
+  const t = text(render(el));
+  assert.doesNotMatch(t, /Heard by/);
+  assert.match(t, /advertising · hci0/);
+});
+
 test("the offline scanner's range shows the devices it heard, in red", async () => {
   const hass = await withData();
   const el = card(bt.BluetoothCard, {}, hass);
@@ -240,7 +257,7 @@ test("the mini card: chips, then the full card behind its detail button", async 
   const el = card(bt.BluetoothMiniCard, {}, hass);
   const t = text(render(el));
   assert.match(t, /4\/5 scanners/);
-  assert.match(t, /9 devices/);
+  assert.match(t, /9\/10 devices/);
   assert.match(t, /1 scanner offline/);
   assert.match(t, /1 not heard/);
   assert.match(t, /Slots full/);

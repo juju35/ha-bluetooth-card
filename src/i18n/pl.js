@@ -49,8 +49,6 @@ export default {
   show_all: "Pokaż wszystkie · {n}",
   show_less: "Pokaż mniej",
   no_devices_filter: "Brak urządzeń.",
-  connected: "połączone",
-  fallback: "zapasowy",
   not_heard: "niesłyszalne",
   not_heard_for: "niesłyszalne od {d}",
   dur_s: "{n} s",

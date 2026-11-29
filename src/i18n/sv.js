@@ -37,8 +37,6 @@ export default {
   show_all: "Visa alla · {n}",
   show_less: "Visa färre",
   no_devices_filter: "Ingen enhet här.",
-  connected: "ansluten",
-  fallback: "reserv",
   not_heard: "inte mottagen",
   not_heard_for: "inte mottagen på {d}",
   dur_s: "{n} s",

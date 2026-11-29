@@ -43,8 +43,6 @@ export default {
   show_all: "Прикажи све · {n}",
   show_less: "Прикажи мање",
   no_devices_filter: "Овде нема уређаја.",
-  connected: "повезан",
-  fallback: "резерва",
   not_heard: "не чује се",
   not_heard_for: "не чује се већ {d}",
   dur_s: "{n} с",

@@ -37,8 +37,6 @@ export default {
   show_all: "Όλες · {n}",
   show_less: "Λιγότερες",
   no_devices_filter: "Καμία συσκευή εδώ.",
-  connected: "συνδεδεμένη",
-  fallback: "εφεδρεία",
   not_heard: "χωρίς λήψη",
   not_heard_for: "χωρίς λήψη εδώ και {d}",
   dur_s: "{n} δ",

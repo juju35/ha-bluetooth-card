@@ -167,7 +167,7 @@ export class BluetoothCard extends HTMLElement {
     const c = this._config;
     const now = this._now();
     const byName = (a, b) => a.name.localeCompare(b.name, this._loc(), { sensitivity: "base" });
-    const scanners = scannersOf(h, c, now);
+    const scanners = scannersOf(h, c);
     const kindRank = (s) => (s.kind === "local" ? 0 : 1);
     scanners.sort((a, b) => kindRank(a) - kindRank(b) || byName(a, b));
     const devices = devicesOf(h, c, scanners, now);
@@ -181,7 +181,7 @@ export class BluetoothCard extends HTMLElement {
     devices.sort(sorts[c.sort] || sorts.status);
     this._scanners = scanners;
     this._devices = devices;
-    this._summary = summaryOf(scanners, devices, now);
+    this._summary = summaryOf(scanners, devices);
   }
 
   _night() {
@@ -325,7 +325,7 @@ export class BluetoothCard extends HTMLElement {
     if (this._config.show_range === false) return "";
     const cur = this._curTab();
     return `<div class="tabs" role="tablist">${["devices", "range"]
-      .map((k) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" aria-selected="${cur === k}">${esc(this._t(`tab_${k}`))}</button>`)
+      .map((k) => `<button class="tab" role="tab" data-act="tab" data-v="${k}" aria-controls="bt-panel" aria-selected="${cur === k}">${esc(this._t(`tab_${k}`))}</button>`)
       .join("")}</div>`;
   }
 
@@ -388,14 +388,14 @@ export class BluetoothCard extends HTMLElement {
     const list = of[f];
     const shown = this._showAll ? list : list.slice(0, max);
     const tabs = FILTERS.map(
-      (k) => `<button class="stab" role="tab" data-act="filter" data-v="${k}" aria-selected="${f === k}">${esc(this._t(`f_${k}`))} · ${esc(this._num(of[k].length))}</button>`,
+      (k) => `<button class="stab" role="tab" data-act="filter" data-v="${k}" aria-controls="bt-tiles" aria-selected="${f === k}">${esc(this._t(`f_${k}`))} · ${esc(this._num(of[k].length))}</button>`,
     ).join("");
     const more =
       list.length > max
         ? `<button class="more" data-act="more">${svgIcon(this._showAll ? ICONS.collapse : ICONS.expand)}<span>${esc(this._showAll ? this._t("show_less") : this._t("show_all", { n: this._num(list.length) }))}</span></button>`
         : "";
     return `<div class="subtabs" role="tablist">${tabs}</div>
-      <div class="content">
+      <div class="content" id="bt-tiles" role="tabpanel">
         ${shown.length ? `<div class="grid">${shown.map((x) => this._tile(x)).join("")}</div>` : `<div class="empty">${esc(this._t(this._scanners.length ? "no_devices_filter" : "no_scanners_long"))}</div>`}
         ${more}
       </div>`;
@@ -454,11 +454,15 @@ export class BluetoothCard extends HTMLElement {
 
   _detail(d) {
     if (!d) return "";
-    const meta = [d.model, d.connected ? this._t("connected_via", { name: this._scanners.find((s) => s.source === d.via)?.name || d.via }) : d.stale ? "" : this._t("advertising"), d.lastSeen ? this._t("last_seen", { d: this._ago(d.lastSeen) }) : this._t("not_heard")]
+    const via = d.connected ? this._t("connected_via", { name: this._scanners.find((s) => s.source === d.via)?.name || d.via }) : d.stale ? "" : [this._t("advertising"), d.sourceName].filter(Boolean).join(" · ");
+    const meta = [d.model, via, d.lastSeen ? this._t("last_seen", { d: this._ago(d.lastSeen) }) : this._t("not_heard")]
       .filter(Boolean)
       .join(" · ");
-    const heard = d.heard.length
-      ? `<div class="dl">${esc(this._t("heard_by"))}</div><div class="heard">${d.heard
+    // Home Assistant passes on the advertisements of the scanner that hears a device best: a second scanner shows
+    // up when the device moves between two of them. With one scanner, the line above already names it.
+    const heard =
+      d.heard.length > 1
+        ? `<div class="dl">${esc(this._t("heard_by"))}</div><div class="heard">${d.heard
           .map(
             (h, i) =>
               `<span class="hn${i === 0 ? " best" : ""}${h.online ? "" : " off"}" title="${esc(h.name)}">${esc(h.name)}</span><span class="hb"><i class="q${quality(h.rssi)}" style="width:${Math.max(6, Math.min(100, Math.round((h.rssi + 100) * 2.2)))}%"></i></span><span class="hv">${esc(this._dbm(h.rssi))}</span>`,
@@ -504,7 +508,7 @@ export class BluetoothCard extends HTMLElement {
         ${this._header()}
         ${this._tabs()}
         ${this._statusRow()}
-        ${tab === "range" ? `<div class="content">${this._range()}</div>` : this._devicesTab()}
+        <div id="bt-panel" role="tabpanel">${tab === "range" ? `<div class="content">${this._range()}</div>` : this._devicesTab()}</div>
       </ha-card>`;
   }
 

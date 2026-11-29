@@ -37,8 +37,6 @@ export default {
   show_all: "Alles tonen · {n}",
   show_less: "Minder tonen",
   no_devices_filter: "Geen apparaat hier.",
-  connected: "verbonden",
-  fallback: "reserve",
   not_heard: "niet ontvangen",
   not_heard_for: "{d} niet ontvangen",
   dur_s: "{n} s",

@@ -49,8 +49,6 @@ export default {
   show_all: "Показати всі · {n}",
   show_less: "Показати менше",
   no_devices_filter: "Тут немає пристроїв.",
-  connected: "під’єднано",
-  fallback: "резерв",
   not_heard: "не чути",
   not_heard_for: "не чути вже {d}",
   dur_s: "{n} с",

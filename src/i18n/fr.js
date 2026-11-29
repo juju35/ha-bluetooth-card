@@ -37,8 +37,6 @@ export default {
   show_all: "Tout afficher · {n}",
   show_less: "Afficher moins",
   no_devices_filter: "Aucun appareil ici.",
-  connected: "connecté",
-  fallback: "repli",
   not_heard: "non capté",
   not_heard_for: "non capté depuis {d}",
   dur_s: "{n} s",

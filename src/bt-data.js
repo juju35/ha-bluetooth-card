@@ -9,10 +9,6 @@ import { num } from "./helpers.js";
 export const STALE_MS = 15 * 60 * 1000;
 // A scanner that heard a device within this delay is listed under "Heard by".
 export const HEARD_MS = 5 * 60 * 1000;
-// The activity curve of a scanner tile: one bucket a minute, the last 30 minutes.
-export const BUCKETS = 30;
-export const BUCKET_MS = 60 * 1000;
-
 // "aa:bb:cc:dd:ee:ff" → "AA:BB:CC:DD:EE:FF"; anything else as it is.
 export const normMac = (v) => {
   const s = String(v ?? "").trim();
@@ -52,8 +48,6 @@ export const store = {
   mode: new Map(),
   // source → { title, entry_id, state }
   entries: new Map(),
-  // source → { at (start of the newest minute), counts: [BUCKETS] }; "*" for every scanner together.
-  rate: new Map(),
   bumpTimer: null,
 };
 
@@ -72,38 +66,6 @@ export const bump = (now = false) => {
   if (!store.bumpTimer) store.bumpTimer = setTimeout(run, 2000);
 };
 
-// One advertisement counted in its scanner's minute bucket (and in the total), by its own time: an advertisement
-// older than the newest minute goes to its own minute, one older than the window is dropped.
-export const countAd = (source, at) => {
-  const minute = Math.floor(at / BUCKET_MS) * BUCKET_MS;
-  for (const key of [source, "*"]) {
-    let r = store.rate.get(key);
-    if (!r) store.rate.set(key, (r = { at: minute, counts: new Array(BUCKETS).fill(0), since: at }));
-    if (minute > r.at) {
-      const shift = Math.min(BUCKETS, Math.round((minute - r.at) / BUCKET_MS));
-      r.counts = r.counts.slice(shift).concat(new Array(shift).fill(0));
-      r.at = minute;
-    }
-    const idx = BUCKETS - 1 - Math.round((r.at - minute) / BUCKET_MS);
-    if (idx < 0) continue;
-    r.counts[idx]++;
-    if (at < r.since) r.since = at;
-  }
-};
-
-// The buckets of a scanner as of `now` (the minutes without advertisements count 0).
-export const rateOf = (source, now) => {
-  const r = store.rate.get(source);
-  if (!r) return { counts: new Array(BUCKETS).fill(0), perMin: null };
-  const minute = Math.floor(now / BUCKET_MS) * BUCKET_MS;
-  const shift = Math.max(0, Math.min(BUCKETS, Math.round((minute - r.at) / BUCKET_MS)));
-  const counts = r.counts.slice(shift).concat(new Array(shift).fill(0));
-  // Advertisements a minute: the last full minute once one has passed, else the current one scaled.
-  const full = now - r.since >= BUCKET_MS;
-  const perMin = full ? counts[BUCKETS - 2] : Math.round(counts[BUCKETS - 1] * (BUCKET_MS / Math.max(5000, now - r.since)));
-  return { counts, perMin };
-};
-
 export const onAdvertisements = (msg, now = Date.now()) => {
   for (const ad of msg?.add || []) {
     if (!ad?.address) continue;
@@ -119,7 +81,6 @@ export const onAdvertisements = (msg, now = Date.now()) => {
     d.time = time;
     d.txPower = num(ad.tx_power);
     if (d.rssi !== null) d.seen.set(source, { rssi: d.rssi, time });
-    countAd(source, Math.min(now, time));
   }
   for (const r of msg?.remove || []) if (r?.address) store.ads.delete(normMac(r.address));
   bump();
@@ -223,6 +184,11 @@ export const unsubscribe = (force = false) => {
   if (store.subs > 0 || !store.unsubs.length) return;
   const list = store.unsubs;
   store.unsubs = [];
+  // The scanners, their slots and modes come back whole with the next subscription: kept, a scanner that went
+  // offline meanwhile would stay online. The advertisements stay (their age tells a device not heard).
+  store.scanners.clear();
+  store.alloc.clear();
+  store.mode.clear();
   for (const u of list)
     Promise.resolve()
       .then(() => u())
@@ -315,8 +281,9 @@ export const iconOf = (hass, entityId) => {
 // The kind of a scanner: a local adapter, or a proxy named after its maker (ESPHome, Shelly…) when its device is known.
 export const scannerKind = (scanner, device) => {
   const t = String(scanner?.type || "").toLowerCase();
-  const local = t === "usb" || t === "uart" || /^hci\d+$/i.test(String(scanner?.adapter || "")) || (!t && !device);
-  if (local && t !== "remote") return "local";
+  // Local: a USB or UART adapter, or an `hciN` adapter when the type is not given; any other scanner is a proxy.
+  const local = t === "usb" || t === "uart" || (!t && /^hci\d+$/i.test(String(scanner?.adapter || "")));
+  if (local) return "local";
   const maker = `${device?.manufacturer || ""} ${device?.model || ""} ${scanner?.name || ""}`.toLowerCase();
   if (/shelly/.test(maker)) return "shelly";
   if (/esphome|espressif|esp32/.test(maker)) return "esphome";
@@ -325,7 +292,7 @@ export const scannerKind = (scanner, device) => {
 
 // Every scanner: those that report details, and the Bluetooth config entries of the ones that do not (offline).
 // `level`: alert when offline, warn when every connection slot is taken, else ok.
-export const scannersOf = (hass, config = {}, now = Date.now()) => {
+export const scannersOf = (hass, config = {}) => {
   const { macs } = btRegistry(hass);
   const sources = new Set([...store.scanners.keys(), ...[...store.entries.entries()].filter(([, e]) => !e.disabled).map(([s]) => s)]);
   const out = [];
@@ -340,22 +307,19 @@ export const scannersOf = (hass, config = {}, now = Date.now()) => {
     const rawName = s?.name && s.name !== source ? s.name : entry?.title || device?.name_by_user || device?.name || source;
     const name = (device?.name_by_user || String(rawName).replace(/\s*\((?:[0-9a-f]{2}:){5}[0-9a-f]{2}\)\s*$/i, "")).trim() || source;
     const mode = store.mode.get(source)?.current || null;
-    const r = rateOf(source, now);
     out.push({
       source,
       name,
       device,
       entryId: entry?.entry_id ?? null,
       adapter: s?.adapter ?? null,
-      kind: scannerKind(s || { name }, device),
+      kind: scannerKind(s || { name, adapter: /^hci\d+$/i.test(name) ? name : null }, device),
       connectable: s ? s.connectable : true,
       online,
       since: online ? null : (s?.since ?? null),
       mode: mode === "active" || mode === "passive" ? mode : null,
       slots: { used, total },
       full: online && total > 0 && used >= total,
-      rate: r.counts,
-      perMin: online ? r.perMin : null,
       level: !online ? "alert" : total > 0 && used >= total ? "warn" : "ok",
     });
   }
@@ -421,7 +385,7 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
 };
 
 // Network-wide counts.
-export const summaryOf = (scanners, devices, now = Date.now()) => {
+export const summaryOf = (scanners, devices) => {
   const up = scanners.filter((s) => s.online);
   const offline = scanners.length - up.length;
   const slotsTotal = up.reduce((n, s) => n + s.slots.total, 0);
@@ -430,7 +394,6 @@ export const summaryOf = (scanners, devices, now = Date.now()) => {
   const weak = devices.filter((d) => d.weak).length;
   const connected = devices.filter((d) => d.connected).length;
   const full = up.filter((s) => s.full).length;
-  const total = rateOf("*", now);
   return {
     scanners: scanners.length,
     up: up.length,
@@ -446,7 +409,6 @@ export const summaryOf = (scanners, devices, now = Date.now()) => {
     full,
     slotsTotal,
     slotsUsed,
-    perMin: up.length ? total.perMin : null,
     issues: offline + missing,
   };
 };

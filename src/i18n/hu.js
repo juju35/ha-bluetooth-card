@@ -37,8 +37,6 @@ export default {
   show_all: "Mind · {n}",
   show_less: "Kevesebb",
   no_devices_filter: "Itt nincs eszköz.",
-  connected: "csatlakoztatva",
-  fallback: "tartalék",
   not_heard: "nem hallható",
   not_heard_for: "{d} óta nem hallható",
   dur_s: "{n} mp",

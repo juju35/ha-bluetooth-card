@@ -37,8 +37,6 @@ export default {
   show_all: "Vis alle · {n}",
   show_less: "Vis færre",
   no_devices_filter: "Ingen enhed her.",
-  connected: "forbundet",
-  fallback: "reserve",
   not_heard: "ikke modtaget",
   not_heard_for: "ikke modtaget i {d}",
   dur_s: "{n} s",

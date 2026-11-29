@@ -43,8 +43,6 @@ export default {
   show_all: "Arată tot · {n}",
   show_less: "Arată mai puțin",
   no_devices_filter: "Niciun dispozitiv aici.",
-  connected: "conectat",
-  fallback: "rezervă",
   not_heard: "fără semnal",
   not_heard_for: "fără semnal de {d}",
   dur_s: "{n} s",

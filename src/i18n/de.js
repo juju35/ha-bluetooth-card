@@ -37,8 +37,6 @@ export default {
   show_all: "Alle anzeigen · {n}",
   show_less: "Weniger anzeigen",
   no_devices_filter: "Hier kein Gerät.",
-  connected: "verbunden",
-  fallback: "Ausweich",
   not_heard: "nicht empfangen",
   not_heard_for: "seit {d} nicht empfangen",
   dur_s: "{n} s",

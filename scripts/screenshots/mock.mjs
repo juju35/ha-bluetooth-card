@@ -52,23 +52,6 @@ const ad = (address, source, rssi, ago, name = "") => ({
   address, name, rssi, source, connectable: true, time: sec(ago), tx_power: null, manufacturer_data: {}, service_data: {}, service_uuids: [], raw: null,
 });
 
-// 30 minutes of activity per scanner, as advertisements spread over the window (a gentle wave per scanner).
-const history = (healthy) => {
-  const out = [];
-  SCANNERS.forEach((s, k) => {
-    if (s.down && !healthy) {
-      // The garden proxy's last minutes, before it went offline 3 minutes ago.
-      for (let m = 29; m >= 4; m--) for (let i = 0; i < 3 + ((m + k) % 3); i++) out.push(ad("00:00:00:00:00:00", s.source, -80, m * 60 + i * 7));
-      return;
-    }
-    for (let m = 29; m >= 1; m--) {
-      const n = Math.max(1, Math.round(4 + 3 * Math.sin(m * 0.7 + k) + 1.5 * Math.cos(m * 1.9 + k * 2)));
-      for (let i = 0; i < n; i++) out.push(ad("00:00:00:00:00:00", s.source, -80, m * 60 + i * 7));
-    }
-  });
-  return out;
-};
-
 // The hass object of the cards: `healthy` brings the garden proxy back and the garage door sensor in range.
 export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) => {
   const states = {};
@@ -104,7 +87,7 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
     }));
   // The advertisements: first what each scanner heard lately (oldest first, so that the best one is the last),
   // then, with the garden proxy online, what it hears now.
-  const ads = history(healthy);
+  const ads = [];
   for (const d of DEVICES) {
     const list = healthy && d.garden ? d.garden : d.heard;
     const hearings = [...list].sort((a, b) => b[2] - a[2]);
@@ -131,8 +114,6 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
         else if (msg.type === "bluetooth/subscribe_connection_allocations") cb(allocations);
         else if (msg.type === "bluetooth/subscribe_advertisements") {
           cb({ add: ads });
-          // The activity history came with a placeholder address: it leaves the list, its counts stay.
-          cb({ remove: [{ address: "00:00:00:00:00:00" }] });
         }
         return () => {};
       },

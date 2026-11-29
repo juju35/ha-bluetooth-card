@@ -43,8 +43,6 @@ export default {
   show_all: "Prikaži sve · {n}",
   show_less: "Prikaži manje",
   no_devices_filter: "Ovde nema uređaja.",
-  connected: "povezan",
-  fallback: "rezerva",
   not_heard: "ne čuje se",
   not_heard_for: "ne čuje se već {d}",
   dur_s: "{n} s",

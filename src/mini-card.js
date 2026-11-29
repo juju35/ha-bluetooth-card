@@ -81,7 +81,9 @@ export class BluetoothMiniCard extends BluetoothCard {
     const s = this._summary;
     const chips = [];
     if (s.scanners) chips.push(this._miniChip(ICONS.bluetooth, this._t("count_scanners", { n: this._num(s.up), total: this._num(s.scanners) })));
-    chips.push(this._miniChip(ICONS.radar, this._p("devices", s.heard)));
+    // "9/10 devices": the devices heard of the registered ones, as "4/5 scanners".
+    const devices = this._p("devices", s.devices);
+    chips.push(this._miniChip(ICONS.radar, s.heard === s.devices ? devices : `${this._num(s.heard)}/${devices}`));
     if (s.offline) chips.push(this._miniChip(ICONS.offline, this._p("scanners_offline", s.offline), "alert"));
     if (s.missing) chips.push(this._miniChip(ICONS.signal_off, this._p("not_heard_n", s.missing), "alert"));
     if (s.full) chips.push(this._miniChip(ICONS.chip, this._t("slots_full"), "warn"));

@@ -43,8 +43,6 @@ export default {
   show_all: "Rādīt visas · {n}",
   show_less: "Rādīt mazāk",
   no_devices_filter: "Šeit nav ierīču.",
-  connected: "savienota",
-  fallback: "rezerve",
   not_heard: "nav dzirdama",
   not_heard_for: "nav dzirdama jau {d}",
   dur_s: "{n} s",

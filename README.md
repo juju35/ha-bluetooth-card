@@ -32,8 +32,8 @@ The cards are built on top of Home Assistant's [Bluetooth integration](https://w
 - Two tabs under the banner, as on the Zigbee and Matter cards: **Devices** and **Range** (the range view takes the place of a network map)
 - Status chips under the tabs: **4 / 5 online**, **1 scanner offline** and **1 not heard** (red), **Slots full** (amber)
 - **Devices**: sub-tabs with their counts — **All**, **Scanners**, **Devices**, **Attention** — and one 56 px tile per scanner and per device, two per row, issues first. A scanner tile shows its connection slots (« 3 / 3 slots ») or its kind (« Shelly proxy »), « Unavailable » in red when offline; a device tile its signal (« −64 dBm », « Connected · −64 dBm »), « Weak signal · −88 dBm » in amber, « not heard for 3 h » in red, with signal bars. The first tiles, then **Show all**. A scanner opens its range, a device its detail
-- **Range**: the devices a scanner heard lately, placed on a radar by their signal (closer is stronger), connected ones linked to the centre, weak ones in red; a pill per scanner switches the view, and an offline proxy shows the devices it heard, now on another scanner. A click on a device shows its detail: model, connection, last seen, and **Heard by** — every scanner that heard it in the last minutes with its signal — and a button to its device page
-- Mini card: the same banner with the status pill, the scanners and devices counts and the issues as chips, and a detail button at the top right that unfolds the full card; a click anywhere outside the card folds it back
+- **Range**: the devices a scanner heard lately, placed on a radar by their signal (closer is stronger), connected ones linked to the centre, weak ones in red; a pill per scanner switches the view, and an offline proxy shows the devices it heard, now on another scanner. A click on a device shows its detail: model, connection, last seen, and, when more than one scanner heard it lately, **Heard by** with each scanner's signal — and a button to its device page
+- Mini card: the same banner with the status pill, the scanners and devices counts (« 4/5 scanners », « 9/10 devices ») and the issues as chips, and a detail button at the top right that unfolds the full card; a click anywhere outside the card folds it back
 - Night banner with the dark theme of Home Assistant (a light theme keeps the day banner after sunset), or forced with `illustration_theme`; `illustration: false` for a classic header with a round icon
 - Visual editor for both cards; options left at their default are kept out of the YAML
 - Light and dark themes, `prefers-reduced-motion` honoured (everything stays still)
@@ -52,7 +52,7 @@ Every other remote scanner is shown as a « Bluetooth proxy »; the devices are 
 
 ## Prerequisites
 
-- Home Assistant 2025.8 or later
+- Home Assistant 2025.10 or later
 - The [Bluetooth integration](https://www.home-assistant.io/integrations/bluetooth/) with at least one adapter or proxy
 - An **administrator** account: Home Assistant's Bluetooth websocket API is for administrators only; other users see a notice instead of the card
 
@@ -221,7 +221,7 @@ The cards subscribe to the Bluetooth integration's websocket API once for the pa
 
 ### Devices
 
-A device is a device of the registry with a Bluetooth connection (its address). Its signal and scanner are those of the last advertisement Home Assistant took for it — Home Assistant keeps the scanner that hears it best. **Heard by** lists every scanner that delivered an advertisement of the device in the last 5 minutes, strongest first. A device not heard for 15 minutes (Home Assistant's own delay for a device that only advertises) is « not heard »; one heard lately by a scanner that is now offline, and now by another, is « on fallback ». « Connected » means a scanner holds a connection to it.
+A device is a device of the registry with a Bluetooth connection (its address). Its signal and scanner are those of the last advertisement Home Assistant took for it — Home Assistant keeps the scanner that hears it best. **Heard by** lists every scanner that delivered an advertisement of the device in the last 5 minutes, strongest first. Home Assistant passes on the advertisements of the scanner that hears a device best, so a second scanner shows up when the device moves between two of them (a device between two proxies); with a single scanner, the detail names it on its line and Heard by is left out. A device not heard for 15 minutes (Home Assistant's own delay for a device that only advertises) is « not heard »; one heard lately by a scanner that is now offline, and now by another, is « on fallback ». « Connected » means a scanner holds a connection to it.
 
 ### Range
 
