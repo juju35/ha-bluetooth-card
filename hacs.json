@@ -1,0 +1,7 @@
+{
+  "name": "Bluetooth Card",
+  "render_readme": true,
+  "content_in_root": false,
+  "filename": "bluetooth-card.js",
+  "homeassistant": "2025.8.0"
+}
