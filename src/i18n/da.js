@@ -65,6 +65,7 @@ export default {
   columns: "Scannerkolonner",
   max_devices: "Viste enheder",
   weak_rssi: "Svagt signal under (dBm)",
+  sleepy_timeout: "Timeout for sovende enheder (t)",
   show_range: "Fanen Rækkevidde",
   show_unregistered: "Uregistrerede enheder",
   show_title: "Vis titel",

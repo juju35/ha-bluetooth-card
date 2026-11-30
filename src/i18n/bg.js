@@ -65,6 +65,7 @@ export default {
   columns: "Колони скенери",
   max_devices: "Показани устройства",
   weak_rssi: "Слаб сигнал под (dBm)",
+  sleepy_timeout: "Време за изчакване на спящи устройства (ч)",
   show_range: "Раздел Обхват",
   show_unregistered: "Нерегистрирани устройства",
   show_title: "Покажи заглавието",

@@ -71,6 +71,7 @@ export default {
   columns: "Kolone skenera",
   max_devices: "Prikazani uređaji",
   weak_rssi: "Slab signal ispod (dBm)",
+  sleepy_timeout: "Vremensko ograničenje uređaja u mirovanju (h)",
   show_range: "Kartica Domet",
   show_unregistered: "Neregistrovani uređaji",
   show_title: "Prikaži naslov",

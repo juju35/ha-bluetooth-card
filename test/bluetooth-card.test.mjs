@@ -172,11 +172,28 @@ test("a sleepy battery device behind a proxy, dropped by the Bluetooth stack but
   assert.equal(el._deviceState(quiet), "last seen 4 min ago");
   assert.match(html, /Healthy/);
   assert.doesNotMatch(html, /not heard/);
-  // Its entities unavailable for Home Assistant: now not heard.
-  hass.states[eid] = { ...hass.states[eid], state: "unavailable" };
-  const lost = of();
-  assert.equal(lost.stale, true);
-  assert.equal(lost.level, "alert");
+  // A dead Shelly BLU: BTHome keeps a sleepy device's entities available for ever, so the time it was last heard
+  // decides. Last heard 25 h ago (past the default `sleepy_timeout` of 24 h): not heard, an issue.
+  const at = (h, config = {}) => bt.devicesOf(hass, config, scanners, NOW - 240000 + h * 3600000).find((d) => d.address === addr);
+  const dead = at(25);
+  assert.equal(hass.states[eid].state, "off");
+  assert.equal(dead.quiet, false);
+  assert.equal(dead.stale, true);
+  assert.equal(dead.level, "alert");
+  assert.equal(dead.lastSeen, NOW - 240000);
+  assert.equal(bt.summaryOf(scanners, bt.devicesOf(hass, {}, scanners, NOW - 240000 + 25 * 3600000)).missing, 1);
+  const deadCard = card(bt.BluetoothCard, {}, hass);
+  deadCard._now = () => NOW - 240000 + 25 * 3600000;
+  assert.match(text(render(deadCard)), /1 not heard/);
+  // Last heard 2 h ago: quiet.
+  assert.equal(at(2).quiet, true);
+  assert.equal(at(2).stale, false);
+  // A longer `sleepy_timeout`: still quiet after 25 h.
+  assert.equal(at(25, { sleepy_timeout: 48 }).quiet, true);
+  // Its entities updated since (a reading came in with the stack not holding the address): last seen then.
+  hass.states[eid] = { ...hass.states[eid], last_updated: new Date(NOW + 20 * 3600000).toISOString() };
+  assert.equal(at(25).quiet, true);
+  assert.equal(at(25).lastSeen, NOW + 20 * 3600000);
   // Heard again.
   bt.onAdvertisements({ add: [{ address: addr, source: proxy, rssi: -74, time: NOW / 1000 }] }, NOW);
   assert.equal(of().stale, false);
@@ -191,15 +208,48 @@ test("a registered device Home Assistant's Bluetooth stack never heard is quiet 
   const addr = "F8:44:77:1C:9E:02";
   const eid = "climate.shelly_blu_trv";
   hass.devices = { ...hass.devices, dev_trv: { id: "dev_trv", name: "Shelly BLU TRV", name_by_user: null, manufacturer: "Shelly", model: "BLU TRV", connections: [["bluetooth", addr.toLowerCase()]], identifiers: [], disabled_by: null } };
-  hass.states[eid] = { entity_id: eid, state: "heat", attributes: {}, last_changed: new Date(NOW - 7200000).toISOString(), last_updated: new Date(NOW - 120000).toISOString(), last_reported: new Date(NOW - 30000).toISOString() };
+  hass.states[eid] = { entity_id: eid, state: "heat", attributes: {}, last_changed: new Date(NOW - 7200000).toISOString(), last_updated: new Date(NOW - 120000).toISOString() };
   hass.entities = { ...hass.entities, [eid]: { entity_id: eid, device_id: "dev_trv", platform: "shelly", labels: [] } };
   const d = bt.devicesOf(hass, {}, scanners, NOW).find((x) => x.address === addr);
   assert.equal(d.quiet, true);
   assert.equal(d.level, "ok");
-  assert.equal(d.lastSeen, NOW - 30000);
+  assert.equal(d.lastSeen, NOW - 120000);
   // A device with no entity state: not heard.
   delete hass.states[eid];
   hass.entities = { ...hass.entities };
+  assert.equal(bt.devicesOf(hass, {}, scanners, NOW).find((x) => x.address === addr).stale, true);
+});
+
+test("entities that do not follow the radio (events, buttons, other integrations) do not keep a device available", async () => {
+  const hass = await withData({ healthy: true });
+  const scanners = bt.scannersOf(hass, {});
+  const addr = "3C:2E:F5:B0:11:7A";
+  const dev = { id: "dev_btn", name: "Shelly BLU Button", name_by_user: null, manufacturer: "Shelly", model: "BLU Button1", connections: [["bluetooth", addr]], identifiers: [["bthome", addr]], disabled_by: null };
+  hass.devices = { ...hass.devices, dev_btn: dev };
+  const upd = new Date(NOW - 3600000).toISOString();
+  const add = (eid, state, platform) => {
+    hass.states[eid] = { entity_id: eid, state, attributes: {}, last_changed: upd, last_updated: upd };
+    hass.entities = { ...hass.entities, [eid]: { entity_id: eid, device_id: "dev_btn", platform, labels: [] } };
+  };
+  // Its BTHome battery unavailable, its BTHome event entity (never unavailable), a Battery Notes entity and a
+  // template attached to the device.
+  add("sensor.shelly_blu_button_battery", "unavailable", "bthome");
+  add("event.shelly_blu_button_button", "unknown", "bthome");
+  add("sensor.shelly_blu_button_battery_type", "CR2032", "battery_notes");
+  add("binary_sensor.shelly_blu_button_low", "off", "template");
+  const d = bt.devicesOf(hass, {}, scanners, NOW).find((x) => x.address === addr);
+  assert.equal(d.quiet, false);
+  assert.equal(d.stale, true);
+  assert.equal(d.level, "alert");
+  // The battery back: quiet, last seen when it was updated.
+  hass.states["sensor.shelly_blu_button_battery"] = { ...hass.states["sensor.shelly_blu_button_battery"], state: "87" };
+  const back = bt.devicesOf(hass, {}, scanners, NOW).find((x) => x.address === addr);
+  assert.equal(back.quiet, true);
+  assert.equal(back.lastSeen, NOW - 3600000);
+  // Without identifiers, the platform most of its entities come from is the radio's.
+  hass.devices = { ...hass.devices, dev_btn: { ...dev, identifiers: [] } };
+  add("sensor.shelly_blu_button_signal", "unavailable", "bthome");
+  hass.states["sensor.shelly_blu_button_battery"] = { ...hass.states["sensor.shelly_blu_button_battery"], state: "unavailable" };
   assert.equal(bt.devicesOf(hass, {}, scanners, NOW).find((x) => x.address === addr).stale, true);
 });
 
@@ -442,7 +492,9 @@ test("the editors keep the YAML minimal", () => {
   ed.setConfig({});
   const schema = ed._schema.call({ _hass: { language: "en" }, _config: {}, constructor: bt.BluetoothCardEditor });
   const names = JSON.stringify(schema);
-  for (const k of ["sort", "default_tab", "max_devices", "weak_rssi", "show_range", "show_unregistered"]) assert.ok(names.includes(`"${k}"`), k);
+  for (const k of ["sort", "default_tab", "max_devices", "weak_rssi", "sleepy_timeout", "show_range", "show_unregistered"]) assert.ok(names.includes(`"${k}"`), k);
   const mini = bt.BluetoothMiniCardEditor.prototype._schema.call({ _hass: { language: "en" }, _config: {}, constructor: bt.BluetoothMiniCardEditor });
   assert.ok(JSON.stringify(mini).includes('"zoom"'));
+  // The mini card's editor sets the unfolded view's sleepy_timeout too.
+  assert.ok(JSON.stringify(mini).includes('"sleepy_timeout"'));
 });

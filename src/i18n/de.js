@@ -65,6 +65,7 @@ export default {
   columns: "Scanner-Spalten",
   max_devices: "Angezeigte Geräte",
   weak_rssi: "Schwaches Signal unter (dBm)",
+  sleepy_timeout: "Zeitlimit für schlafende Geräte (h)",
   show_range: "Tab Reichweite",
   show_unregistered: "Nicht registrierte Geräte",
   show_title: "Titel anzeigen",

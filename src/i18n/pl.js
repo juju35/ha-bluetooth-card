@@ -77,6 +77,7 @@ export default {
   columns: "Kolumny skanerów",
   max_devices: "Wyświetlane urządzenia",
   weak_rssi: "Słaby sygnał poniżej (dBm)",
+  sleepy_timeout: "Limit czasu urządzeń uśpionych (h)",
   show_range: "Karta Zasięg",
   show_unregistered: "Niezarejestrowane urządzenia",
   show_title: "Pokaż tytuł",

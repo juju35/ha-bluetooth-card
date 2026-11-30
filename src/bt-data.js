@@ -14,10 +14,13 @@ import { num } from "./helpers.js";
 // Home Assistant's Bluetooth stack forgetting an address is not the device being unavailable: a sleepy battery device
 // (Shelly BLU, BTHome) advertises only on an event or every few minutes, so the stack drops it between two
 // advertisements (proxies keep an address 195 s, and the interval it learns is the gap within a burst), while its
-// integration keeps its entities available with their last values. A registered device is therefore "not heard" only
-// when Home Assistant no longer hears it AND its entities are unavailable too (or it has none); otherwise it is quiet:
-// fine, off the range, with the time it was last heard.
+// integration keeps its entities available with their last values — BTHome never marks a sleepy device's entities
+// unavailable. A registered device the stack no longer hears is therefore quiet (fine, off the range, with the time
+// it was last heard) while its radio entities are not all unavailable AND it was last heard within `sleepy_timeout`
+// hours; past that, or with all of them unavailable (or none), it is "not heard".
 export const REFRESH_MS = 60 * 1000;
+// The default delay (hours) a quiet device may go unheard before it is "not heard".
+export const SLEEPY_TIMEOUT_H = 24;
 // A scanner that heard a device within this delay is listed under "Heard by".
 export const HEARD_MS = 5 * 60 * 1000;
 // "aa:bb:cc:dd:ee:ff" → "AA:BB:CC:DD:EE:FF"; anything else as it is.
@@ -307,13 +310,33 @@ export const btRegistry = (hass) => {
   return value;
 };
 
-// Whether Home Assistant keeps a device available, from its entities: true when one of them is not "unavailable",
-// false when all are, null when it has none with a state. `last`: the latest time one of them was reported or updated.
-export const deviceAvailability = (hass, deviceId) => {
+// Entities that say nothing of whether the device is heard: events, buttons and updates stay available whatever the
+// radio does (a BTHome event entity never goes unavailable).
+export const NON_RADIO_DOMAINS = ["event", "button", "update", "scene", "script", "automation", "image", "notify", "tts"];
+// The entities of a device that reflect its radio: those of the domains above left out, and only those of its own
+// integration — the platform named in its identifiers (bthome, shelly, xiaomi_ble…), else the platform most of its
+// entities come from — so that an entity another integration attaches to it (Battery Notes, a template) does not
+// keep it available.
+export const radioEntities = (hass, device) => {
+  const list = (entitiesByDevice(hass).get(device?.id) || []).filter((e) => !NON_RADIO_DOMAINS.includes(String(e.entity_id).split(".")[0]));
+  const platformOf = (e) => hass?.entities?.[e.entity_id]?.platform ?? e.platform ?? null;
+  const own = new Set((device?.identifiers || []).map((i) => (Array.isArray(i) ? i[0] : null)).filter(Boolean));
+  const mine = list.filter((e) => own.has(platformOf(e)));
+  if (mine.length) return mine;
+  const count = new Map();
+  for (const e of list) count.set(platformOf(e), (count.get(platformOf(e)) || 0) + 1);
+  const top = [...count.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  return list.filter((e) => platformOf(e) === top);
+};
+
+// Whether Home Assistant keeps a device available, from its radio entities: true when one of them is not
+// "unavailable", false when all are, null when it has none with a state. `last`: the latest time one of them was
+// updated (the frontend's states carry last_changed and last_updated only, not last_reported).
+export const deviceAvailability = (hass, device) => {
   const states = hass?.states || {};
   let available = null;
   let last = null;
-  for (const e of entitiesByDevice(hass).get(deviceId) || []) {
+  for (const e of radioEntities(hass, device)) {
     const st = states[e.entity_id];
     if (!st) continue;
     if (st.state === "unavailable") {
@@ -321,7 +344,7 @@ export const deviceAvailability = (hass, deviceId) => {
       continue;
     }
     available = true;
-    const t = Date.parse(st.last_reported || st.last_updated || "");
+    const t = Date.parse(st.last_updated || "");
     if (Number.isFinite(t) && (last === null || t > last)) last = t;
   }
   return { available, last };
@@ -418,10 +441,12 @@ export const scannersOf = (hass, config = {}) => {
 
 // Every device the card lists: the devices of the registry with a Bluetooth address (heard or not), and, with
 // `show_unregistered`, every other address heard. `level`: alert when a registered device is not heard (never
-// heard since the card opened, or gone for Home Assistant) and its entities are unavailable, warn when its signal is weaker than `weak_rssi`, else ok.
+// heard since the card opened, or gone for Home Assistant) and is not quiet (see above), warn when its signal is
+// weaker than `weak_rssi`, else ok.
 export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) => {
   const { bt } = btRegistry(hass);
   const weak = num(config.weak_rssi) ?? -85;
+  const sleepyMs = (num(config.sleepy_timeout) ?? SLEEPY_TIMEOUT_H) * 3600 * 1000;
   const byScanner = new Map(scanners.map((s) => [s.source, s]));
   const connected = new Map();
   for (const [source, a] of store.alloc) for (const addr of a.allocated) connected.set(addr, source);
@@ -441,11 +466,14 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
     if (exclude.has(address) || exclude.has(String(name).toUpperCase()) || (device && exclude.has(String(device.id).toUpperCase()))) continue;
     const main = device ? mainEntity(hass, device.id) : null;
     const lost = !ad || !!ad.gone;
-    // Not heard by Home Assistant's Bluetooth stack lately, but available for its integration (a sleepy device): quiet.
-    const avail = lost && device ? deviceAvailability(hass, device.id) : null;
-    const quiet = !!avail?.available;
+    // Not heard by Home Assistant's Bluetooth stack lately, but available for its integration and heard within
+    // `sleepy_timeout` (a sleepy device): quiet. The last time heard: the last advertisement (one after the stack
+    // forgot the address comes back as a new one), else the last update of its radio entities.
+    const avail = lost && device ? deviceAvailability(hass, device) : null;
+    const last = Math.max(ad?.time ?? 0, avail?.last ?? 0) || null;
+    const quiet = !!avail?.available && last !== null && now - last <= sleepyMs;
     const stale = lost && !quiet;
-    const time = quiet ? Math.max(ad?.time ?? 0, avail.last ?? 0) || null : (ad?.time ?? null);
+    const time = lost && device ? last : (ad?.time ?? null);
     const via = connected.get(address) || null;
     const heard = !lost
       ? [...ad.seen.entries()]

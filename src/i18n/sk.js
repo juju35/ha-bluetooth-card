@@ -77,6 +77,7 @@ export default {
   columns: "Stĺpce skenerov",
   max_devices: "Zobrazené zariadenia",
   weak_rssi: "Slabý signál pod (dBm)",
+  sleepy_timeout: "Časový limit spiacich zariadení (h)",
   show_range: "Karta Dosah",
   show_unregistered: "Neregistrované zariadenia",
   show_title: "Zobraziť názov",

@@ -65,6 +65,7 @@ export default {
   columns: "Szkenner oszlopok",
   max_devices: "Megjelenített eszközök",
   weak_rssi: "Gyenge jel ez alatt (dBm)",
+  sleepy_timeout: "Alvó eszközök időkorlátja (óra)",
   show_range: "Hatótáv lap",
   show_unregistered: "Nem regisztrált eszközök",
   show_title: "Cím megjelenítése",

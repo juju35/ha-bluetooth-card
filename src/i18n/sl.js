@@ -77,6 +77,7 @@ export default {
   columns: "Stolpci skenerjev",
   max_devices: "Prikazane naprave",
   weak_rssi: "Šibek signal pod (dBm)",
+  sleepy_timeout: "Časovna omejitev spečih naprav (h)",
   show_range: "Zavihek Doseg",
   show_unregistered: "Neregistrirane naprave",
   show_title: "Prikaži naslov",

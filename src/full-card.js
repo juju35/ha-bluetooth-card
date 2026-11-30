@@ -349,7 +349,7 @@ export class BluetoothCard extends HTMLElement {
   // A device's state line, short as on the Zigbee card: what is wrong, else its signal (and the connection).
   _deviceState(d) {
     if (d.stale) return d.lastSeen ? this._t("not_heard_for", { d: this._duration(this._now() - d.lastSeen) }) : this._t("not_heard");
-    if (d.quiet) return d.lastSeen ? this._t("last_seen", { d: this._ago(d.lastSeen) }) : "";
+    if (d.quiet) return d.lastSeen ? this._t("last_seen", { d: this._ago(d.lastSeen) }) : this._t("healthy");
     const sig = d.rssi !== null ? this._dbm(d.rssi) : "";
     if (d.weak) return [this._t("weak_signal"), sig].filter(Boolean).join(" · ");
     return [d.connected ? this._t("connected_c") : "", sig].filter(Boolean).join(" · ");
