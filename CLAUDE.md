@@ -24,6 +24,8 @@ npx --yes jscpd@5.4.2 .
 npm run check
 node --test test/*.test.mjs
 ```
+Tests never read the real clock: pass the mock's `NOW` to the helpers and override a card's `_now`
+(a guard test renders the cards with the clock shifted and expects the same output).
 
 ## Releasing — how it works here
 A release follows **every `feat` or `fix` merge** on `main` (the squash title) whose version has no
