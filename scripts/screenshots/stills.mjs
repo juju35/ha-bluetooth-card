@@ -14,6 +14,6 @@ for (const s of SHOTS) {
   const out = `screenshots/${s.file}.png`;
   const png = await page.screenshot({ clip: await cardClip(page, width), animations: "allow" });
   console.log(`${out}${(await writeIfChanged(page, `${root}${out}`, png)) ? "" : " (unchanged)"}`);
-  await page.close();
+  await page.context().close();
 }
 await browser.close();

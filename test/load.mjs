@@ -7,7 +7,10 @@ import { source } from "./source.mjs";
 // node:test's mock timers.
 export const timers = { setInterval: () => 0, clearInterval() {} };
 
-export const load = (names) => {
+// Tests must not depend on the real clock: pass the mock's NOW to every time-taking helper (devicesOf, onAdvertisements…)
+// and override a card's `_now` (`el._now = () => NOW`). `clock` replaces the context's Date (a shifted Date in the
+// guard test of bluetooth-card.test.mjs, which fails if a render reads the real clock).
+export const load = (names, { clock = Date } = {}) => {
   const src = source;
   class HTMLElement {
     attachShadow() {
@@ -72,7 +75,7 @@ export const load = (names) => {
     setTimeout,
     clearTimeout,
     Intl,
-    Date,
+    Date: clock,
   };
   vm.createContext(context);
   return vm.runInContext(`${src}\n;({ ${names.join(", ")} })`, context);

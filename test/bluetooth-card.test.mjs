@@ -31,6 +31,8 @@ const bt = load([
   "history",
 ]);
 
+// Every time below comes from the mock's NOW: pass it to the helpers and override a card's `_now` (see `card`), never
+// rely on the real clock (the guard test at the end shifts it and expects the same render).
 const settle = () => new Promise((r) => setTimeout(r, 0));
 // A fresh store, filled with the mock's websocket answers as if a card had subscribed.
 const withData = async (opts = {}) => {
@@ -497,4 +499,44 @@ test("the editors keep the YAML minimal", () => {
   assert.ok(JSON.stringify(mini).includes('"zoom"'));
   // The mini card's editor sets the unfolded view's sleepy_timeout too.
   assert.ok(JSON.stringify(mini).includes('"sleepy_timeout"'));
+});
+
+// A Date whose clock (Date.now() and new Date()) runs `offset` ms ahead of the real one; dates given explicitly stay.
+const shiftedDate = (offset) =>
+  class extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [Date.now() + offset]));
+    }
+    static now() {
+      return Date.now() + offset;
+    }
+  };
+
+test("the cards render the same whatever the real clock says: every time comes from NOW and _now", async () => {
+  // A fresh bundle per clock: its store, subscriptions and cards only ever see that Date.
+  const renders = async (offset) => {
+    const m = load(["store", "subscribe", "BluetoothCard", "BluetoothMiniCard"], { clock: shiftedDate(offset) });
+    const hass = mockHass();
+    m.subscribe(hass);
+    for (let i = 0; i < 10; i++) await settle();
+    const out = [];
+    for (const [Cls, config, act] of [
+      [m.BluetoothCard, {}],
+      [m.BluetoothCard, {}, ["device", "54:D2:72:A1:0C:3F"]],
+      [m.BluetoothCard, {}, ["scanner", "A8:42:E3:5C:31:07"]],
+      [m.BluetoothMiniCard, {}],
+      [m.BluetoothMiniCard, { zoom: true }],
+    ]) {
+      const el = card(Cls, config, hass);
+      out.push(render(el));
+      if (act) {
+        click(el, ...act);
+        out.push(render(el));
+      }
+    }
+    return out;
+  };
+  const now = await renders(0);
+  assert.ok(now.every((html) => html.length > 0));
+  assert.deepEqual(await renders(2 * 24 * 3600 * 1000), now);
 });
