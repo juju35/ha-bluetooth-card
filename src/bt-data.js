@@ -11,6 +11,12 @@ import { num } from "./helpers.js";
 // to again every REFRESH_MS: the first answer of a subscription is Home Assistant's whole history, with the time each
 // device was last heard and the scanner that hears it best (so a scanner taking over a device sending the same data
 // shows up under Heard by).
+// Home Assistant's Bluetooth stack forgetting an address is not the device being unavailable: a sleepy battery device
+// (Shelly BLU, BTHome) advertises only on an event or every few minutes, so the stack drops it between two
+// advertisements (proxies keep an address 195 s, and the interval it learns is the gap within a burst), while its
+// integration keeps its entities available with their last values. A registered device is therefore "not heard" only
+// when Home Assistant no longer hears it AND its entities are unavailable too (or it has none); otherwise it is quiet:
+// fine, off the range, with the time it was last heard.
 export const REFRESH_MS = 60 * 1000;
 // A scanner that heard a device within this delay is listed under "Heard by".
 export const HEARD_MS = 5 * 60 * 1000;
@@ -301,6 +307,26 @@ export const btRegistry = (hass) => {
   return value;
 };
 
+// Whether Home Assistant keeps a device available, from its entities: true when one of them is not "unavailable",
+// false when all are, null when it has none with a state. `last`: the latest time one of them was reported or updated.
+export const deviceAvailability = (hass, deviceId) => {
+  const states = hass?.states || {};
+  let available = null;
+  let last = null;
+  for (const e of entitiesByDevice(hass).get(deviceId) || []) {
+    const st = states[e.entity_id];
+    if (!st) continue;
+    if (st.state === "unavailable") {
+      available ??= false;
+      continue;
+    }
+    available = true;
+    const t = Date.parse(st.last_reported || st.last_updated || "");
+    if (Number.isFinite(t) && (last === null || t > last)) last = t;
+  }
+  return { available, last };
+};
+
 // Domains a device's main entity is taken from, the first first; then the sensors (a battery last).
 export const MAIN_DOMAINS = ["lock", "light", "cover", "climate", "fan", "vacuum", "humidifier", "media_player", "switch", "binary_sensor", "sensor", "event", "button"];
 export const mainEntity = (hass, deviceId) => {
@@ -392,7 +418,7 @@ export const scannersOf = (hass, config = {}) => {
 
 // Every device the card lists: the devices of the registry with a Bluetooth address (heard or not), and, with
 // `show_unregistered`, every other address heard. `level`: alert when a registered device is not heard (never
-// heard since the card opened, or gone for Home Assistant), warn when its signal is weaker than `weak_rssi`, else ok.
+// heard since the card opened, or gone for Home Assistant) and its entities are unavailable, warn when its signal is weaker than `weak_rssi`, else ok.
 export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) => {
   const { bt } = btRegistry(hass);
   const weak = num(config.weak_rssi) ?? -85;
@@ -414,18 +440,22 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
     const name = device?.name_by_user || device?.name || ad?.name || address;
     if (exclude.has(address) || exclude.has(String(name).toUpperCase()) || (device && exclude.has(String(device.id).toUpperCase()))) continue;
     const main = device ? mainEntity(hass, device.id) : null;
-    const time = ad?.time ?? null;
-    const stale = !ad || !!ad.gone;
+    const lost = !ad || !!ad.gone;
+    // Not heard by Home Assistant's Bluetooth stack lately, but available for its integration (a sleepy device): quiet.
+    const avail = lost && device ? deviceAvailability(hass, device.id) : null;
+    const quiet = !!avail?.available;
+    const stale = lost && !quiet;
+    const time = quiet ? Math.max(ad?.time ?? 0, avail.last ?? 0) || null : (ad?.time ?? null);
     const via = connected.get(address) || null;
-    const heard = !stale
+    const heard = !lost
       ? [...ad.seen.entries()]
           .filter(([, v]) => now - v.time <= HEARD_MS || v === ad.seen.get(ad.source))
           .map(([source, v]) => ({ source, rssi: v.rssi, time: v.time, name: byScanner.get(source)?.name || source, online: byScanner.get(source)?.online ?? true }))
           .sort((a, b) => b.rssi - a.rssi)
       : [];
     // Fallback: heard lately by a scanner now offline, and now by another one.
-    const fallback = !stale && heard.some((h) => !h.online) && byScanner.get(ad.source)?.online !== false;
-    const rssi = stale ? null : ad.rssi;
+    const fallback = !lost && heard.some((h) => !h.online) && byScanner.get(ad.source)?.online !== false;
+    const rssi = lost ? null : ad.rssi;
     out.push({
       id: address,
       address,
@@ -434,8 +464,8 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
       model: device ? [device.manufacturer, device.model].filter(Boolean).join(" ") : "",
       main,
       icon: iconOf(hass, main),
-      source: stale ? null : ad.source,
-      sourceName: stale ? null : byScanner.get(ad.source)?.name || ad.source,
+      source: lost ? null : ad.source,
+      sourceName: lost ? null : byScanner.get(ad.source)?.name || ad.source,
       rssi,
       connectable: !!ad?.connectable,
       connected: !!via,
@@ -445,7 +475,8 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
       fallback,
       registered: !!device,
       stale,
-      weak: !stale && rssi !== null && rssi < weak,
+      quiet,
+      weak: !lost && rssi !== null && rssi < weak,
       level: stale ? (device ? "alert" : "na") : rssi !== null && rssi < weak ? "warn" : "ok",
     });
   }

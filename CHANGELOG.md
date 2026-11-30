@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 - 2026-11-30
+
+### Fixes
+- Sleepy battery devices (Shelly BLU, BTHome…) heard through Bluetooth proxies no longer show « not heard » while Home Assistant keeps them available (#6): they advertise only on an event or every few minutes, so Home Assistant's Bluetooth stack drops them between two advertisements, while their integration keeps their entities available. A registered device is now « not heard » only when Home Assistant no longer hears it **and** its entities are unavailable (or it has none); otherwise it shows when it was last heard, off the range, and is not counted as an issue. A device with a Bluetooth connection that Home Assistant only reaches through a vendor gateway (a Shelly BLU TRV) is treated the same way.
+
 ## 1.0.1 - 2026-11-29
 
 ### Fixes
