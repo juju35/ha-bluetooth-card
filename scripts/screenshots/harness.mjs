@@ -46,9 +46,11 @@ mkdirSync(`${root}screenshots`, { recursive: true });
 
 export const launch = () => chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
-// A page ready to host a card, its clock fixed at the mock's NOW (the timers keep running).
+// A page ready to host a card, in its own context: its clock fixed at the mock's NOW (the timers keep running), in UTC
+// with an en-US locale, so no capture depends on when or where it is rendered. Close it with page.context().close().
 export const openPage = async (browser, { theme, width, label = "" }) => {
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1000, height: 1400 } });
+  const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 1000, height: 1400 }, timezoneId: "UTC", locale: "en-US" });
+  const page = await context.newPage();
   page.on("pageerror", (err) => console.error(`pageerror${label ? ` (${label})` : ""}: ${err.message}`));
   await page.clock.setFixedTime(new Date(NOW));
   await page.setContent(pageHtml(theme, width));

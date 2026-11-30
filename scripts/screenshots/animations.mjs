@@ -50,7 +50,7 @@ for (const g of GIFS) {
     }
     encode(dir, `screenshots/${g.name}${suffix}.gif`, g.width);
     rmSync(dir, { recursive: true });
-    await page.close();
+    await page.context().close();
   }
 }
 await browser.close();
