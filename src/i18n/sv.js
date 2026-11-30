@@ -65,6 +65,7 @@ export default {
   columns: "Skannerkolumner",
   max_devices: "Visade enheter",
   weak_rssi: "Svag signal under (dBm)",
+  sleepy_timeout: "Tidsgräns för sovande enheter (h)",
   show_range: "Fliken Räckvidd",
   show_unregistered: "Oregistrerade enheter",
   show_title: "Visa titel",

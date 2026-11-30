@@ -71,6 +71,7 @@ export default {
   columns: "Coloane scanere",
   max_devices: "Dispozitive afișate",
   weak_rssi: "Semnal slab sub (dBm)",
+  sleepy_timeout: "Timp limită dispozitive în repaus (h)",
   show_range: "Fila Acoperire",
   show_unregistered: "Dispozitive neînregistrate",
   show_title: "Afișează titlul",

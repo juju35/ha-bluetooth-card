@@ -65,6 +65,7 @@ export default {
   columns: "Scanner columns",
   max_devices: "Devices shown",
   weak_rssi: "Weak signal below (dBm)",
+  sleepy_timeout: "Sleepy device timeout (h)",
   show_range: "Range tab",
   show_unregistered: "Unregistered devices",
   show_title: "Show title",

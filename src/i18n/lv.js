@@ -71,6 +71,7 @@ export default {
   columns: "Skeneru kolonnas",
   max_devices: "Rādītās ierīces",
   weak_rssi: "Vājš signāls zem (dBm)",
+  sleepy_timeout: "Guļošo ierīču noildze (h)",
   show_range: "Cilne Darbības zona",
   show_unregistered: "Nereģistrētas ierīces",
   show_title: "Rādīt virsrakstu",

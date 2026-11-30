@@ -65,6 +65,7 @@ export default {
   columns: "Στήλες σαρωτών",
   max_devices: "Εμφανιζόμενες συσκευές",
   weak_rssi: "Αδύναμο σήμα κάτω από (dBm)",
+  sleepy_timeout: "Χρονικό όριο συσκευών σε αναμονή (ώ)",
   show_range: "Καρτέλα Εμβέλεια",
   show_unregistered: "Μη καταχωρημένες συσκευές",
   show_title: "Εμφάνιση τίτλου",

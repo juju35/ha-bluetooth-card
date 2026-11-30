@@ -62,7 +62,9 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
       id: d.id, name: d.name, name_by_user: null, manufacturer: d.maker, model: d.model, sw_version: null,
       connections: [["bluetooth", d.address]], identifiers: [], config_entries: [`entry_${d.id}`], via_device_id: null, area_id: null, disabled_by: null,
     };
-    const [eid, state, attributes] = d.entity;
+    const [eid, value, attributes] = d.entity;
+    // Gone for Home Assistant (unless `healthy`): its integration marks its entities unavailable too.
+    const state = d.id === "dev_door" && !healthy ? "unavailable" : value;
     states[eid] = { entity_id: eid, state, attributes: { friendly_name: d.name, ...attributes }, last_changed: new Date(NOW - 600000).toISOString(), last_updated: new Date(NOW - 60000).toISOString() };
     entities[eid] = { entity_id: eid, device_id: d.id, platform: "mock", labels: [] };
   }

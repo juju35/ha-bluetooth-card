@@ -65,6 +65,7 @@ export default {
   columns: "Colonne scanner",
   max_devices: "Dispositivi mostrati",
   weak_rssi: "Segnale debole sotto (dBm)",
+  sleepy_timeout: "Timeout dispositivi in sospensione (h)",
   show_range: "Scheda Portata",
   show_unregistered: "Dispositivi non registrati",
   show_title: "Mostra titolo",

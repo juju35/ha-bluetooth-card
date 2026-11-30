@@ -65,6 +65,7 @@ export default {
   columns: "Scannerkolommen",
   max_devices: "Getoonde apparaten",
   weak_rssi: "Zwak signaal onder (dBm)",
+  sleepy_timeout: "Time-out slapende apparaten (u)",
   show_range: "Tabblad Bereik",
   show_unregistered: "Niet-geregistreerde apparaten",
   show_title: "Titel tonen",

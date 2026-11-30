@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 - 2026-11-30
+
+### Fixes
+- Sleepy battery devices (Shelly BLU, BTHome…) heard through Bluetooth proxies no longer show « not heard » between two advertisements (#6): they advertise only on an event or every few minutes, so Home Assistant's Bluetooth stack drops them in between, while their integration keeps their entities available. Such a device is now quiet — it shows when it was last heard, off the range, and is not counted as an issue — while its entities are not all unavailable **and** it was last heard within the new `sleepy_timeout` option (hours, 24 by default, in both visual editors). BTHome never marks a sleepy device's entities unavailable, so a device that stops advertising (a dead battery) is « not heard » once that delay has passed. A device with a Bluetooth connection that Home Assistant only reaches through a vendor gateway (a Shelly BLU TRV) is treated the same way.
+- Only the entities that follow the radio decide whether a device is available and when it was last heard: events, buttons and updates (always available) and the entities another integration attaches to the device (Battery Notes, a template) are left out.
+
 ## 1.0.1 - 2026-11-29
 
 ### Fixes

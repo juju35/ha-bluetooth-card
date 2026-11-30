@@ -71,6 +71,7 @@ export default {
   columns: "Колоне скенера",
   max_devices: "Приказани уређаји",
   weak_rssi: "Слаб сигнал испод (dBm)",
+  sleepy_timeout: "Временско ограничење уређаја у мировању (h)",
   show_range: "Картица Домет",
   show_unregistered: "Нерегистровани уређаји",
   show_title: "Прикажи наслов",

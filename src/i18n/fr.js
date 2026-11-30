@@ -65,6 +65,7 @@ export default {
   columns: "Colonnes des scanners",
   max_devices: "Appareils affichés",
   weak_rssi: "Signal faible sous (dBm)",
+  sleepy_timeout: "Délai des appareils en veille (h)",
   show_range: "Onglet Portée",
   show_unregistered: "Appareils non enregistrés",
   show_title: "Afficher le titre",

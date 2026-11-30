@@ -112,6 +112,7 @@ default_tab: devices
 columns: 2
 max_devices: 12
 weak_rssi: -85
+sleepy_timeout: 24
 show_range: true
 show_unregistered: false
 illustration: true
@@ -141,6 +142,7 @@ zoom: true
 | `columns` | both | `2` | Tiles per row (1 to 4); a card narrower than 390 px shows one per row |
 | `max_devices` | both | `12` | Tiles shown before **Show all** |
 | `weak_rssi` | both | `-85` | A device heard below this signal (dBm) is weak (amber tile, red on the radar) |
+| `sleepy_timeout` | both | `24` | Hours a sleepy battery device (Shelly BLU, BTHome…) may go unheard by the Bluetooth stack, its entities still available, before it is « not heard » (see [Devices](#devices)) |
 | `show_range` | both | `true` | The **Range** tab; `false` keeps the devices alone, without tabs |
 | `show_unregistered` | both | `false` | Also list the addresses heard that are not in the device registry (phones, neighbours' tags…) |
 | `illustration` | both | `true` | The animated banner as header; `false` for a classic header with a round icon |
@@ -221,7 +223,7 @@ The cards subscribe to the Bluetooth integration's websocket API once for the pa
 
 ### Devices
 
-A device is a device of the registry with a Bluetooth connection (its address). Its signal and scanner are those of the last advertisement Home Assistant took for it — Home Assistant keeps the scanner that hears it best. **Heard by** lists every scanner that delivered an advertisement of the device in the last 5 minutes, strongest first. Home Assistant passes on the advertisements of the scanner that hears a device best, so a second scanner shows up when the device moves between two of them (a device between two proxies) — the card asks Home Assistant every minute which scanner hears each device best; with a single scanner, the detail names it on its line and Heard by is left out. A device is « not heard » once Home Assistant itself no longer hears it (its own delay, learnt from how often the device advertises — 15 minutes at most for a device that only advertises); as Home Assistant passes on an advertisement only when its content changes, the card asks it again every minute when each device was last heard, so a sensor sending the same reading stays heard; one heard lately by a scanner that is now offline, and now by another, is « on fallback ». « Connected » means a scanner holds a connection to it.
+A device is a device of the registry with a Bluetooth connection (its address). Its signal and scanner are those of the last advertisement Home Assistant took for it — Home Assistant keeps the scanner that hears it best. **Heard by** lists every scanner that delivered an advertisement of the device in the last 5 minutes, strongest first. Home Assistant passes on the advertisements of the scanner that hears a device best, so a second scanner shows up when the device moves between two of them (a device between two proxies) — the card asks Home Assistant every minute which scanner hears each device best; with a single scanner, the detail names it on its line and Heard by is left out. A device is « not heard » once Home Assistant itself no longer hears it (its own delay, learnt from how often the device advertises — 15 minutes at most for a device that only advertises) **and** it is not quiet. A sleepy battery device (Shelly BLU, BTHome…) advertises only on an event or every few minutes, so Home Assistant's Bluetooth stack drops it between two advertisements while its integration keeps it available — BTHome never marks a sleepy device's entities unavailable, even when its battery is dead. Such a device is quiet while its entities are not all unavailable **and** it was last heard within `sleepy_timeout` hours (24 by default): the card shows it « last seen 12 min ago », off the range, not as an issue. Past that delay, or with all its entities unavailable (or none), it is « not heard ». The time it was last heard is its last advertisement, else the last update of its entities. Only the entities that follow the radio count: events, buttons and updates (always available) are left out, and so are the entities another integration attaches to the device (Battery Notes, a template) — only those of its own integration (BTHome, Shelly, Xiaomi BLE…) are kept. As Home Assistant passes on an advertisement only when its content changes, the card asks it again every minute when each device was last heard, so a sensor sending the same reading stays heard; one heard lately by a scanner that is now offline, and now by another, is « on fallback ». « Connected » means a scanner holds a connection to it.
 
 ### Range
 

@@ -65,6 +65,7 @@ export default {
   columns: "Columnas de escáneres",
   max_devices: "Dispositivos mostrados",
   weak_rssi: "Señal débil por debajo de (dBm)",
+  sleepy_timeout: "Tiempo límite de dispositivos en reposo (h)",
   show_range: "Pestaña Alcance",
   show_unregistered: "Dispositivos no registrados",
   show_title: "Mostrar título",

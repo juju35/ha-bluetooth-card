@@ -77,6 +77,7 @@ export default {
   columns: "Стовпці сканерів",
   max_devices: "Показано пристроїв",
   weak_rssi: "Слабкий сигнал нижче (dBm)",
+  sleepy_timeout: "Тайм-аут сплячих пристроїв (год)",
   show_range: "Вкладка Дальність",
   show_unregistered: "Незареєстровані пристрої",
   show_title: "Показувати заголовок",

@@ -77,6 +77,7 @@ export default {
   columns: "Колонки сканеров",
   max_devices: "Показано устройств",
   weak_rssi: "Слабый сигнал ниже (dBm)",
+  sleepy_timeout: "Тайм-аут спящих устройств (ч)",
   show_range: "Вкладка Дальность",
   show_unregistered: "Незарегистрированные устройства",
   show_title: "Показывать заголовок",
