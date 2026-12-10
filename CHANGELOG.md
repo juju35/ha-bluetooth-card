@@ -5,6 +5,7 @@
 ### Fixes
 - Passive Bluetooth devices are listed again (#14, #15): since 1.0.3, BTHome devices (Shelly BLU…), Govee, Xiaomi, Inkbird and every other device of a passive Bluetooth integration were taken for a scanner's own device and left out, because Home Assistant registers them with a `bluetooth` identifier — the one 1.0.3 relied on to recognise a local adapter. A scanner's own device is now recognised only by the address a scanner hears with (a scanner or a Bluetooth config entry) or by being created by a Bluetooth config entry, so a local adapter and a proxy are still listed once, as scanners.
 - The cards switch to their language even when Home Assistant built them off the page (a masonry view, a cached view, a cold start of the app): every card configured so far is redrawn once its language file is in, not only the cards attached to the page. A language file that fails to load is fetched again (after 1, 2, 4, 8 then 16 s), and the language picked in Home Assistant is fetched at once along with the page's. The visual editor's option labels follow too.
+- Buttons follow the ha-* charter: no filled face any more — Open device, Show all and the scanner pills of the Range tab have an outline on a see-through face, the scanner shown an accent outline.
 ## 1.0.3 - 2026-12-10
 
 ### Fixes

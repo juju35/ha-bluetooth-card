@@ -180,19 +180,24 @@ export const FULL_STYLE = `
   .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 7px; } .bars i:nth-child(3) { height: 10px; } .bars i:nth-child(4) { height: 14px; }
   .bars.q4 i, .bars.q3 i:nth-child(-n+3) { background: var(--bt-ok); } .bars.q2 i:nth-child(-n+2) { background: var(--bt-warn); } .bars.q1 i:nth-child(1) { background: var(--bt-alert); }
   .rssi { flex: none; text-align: right; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); white-space: nowrap; }
-  .more { all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 16px;
-          color: var(--secondary-text-color); padding: 4px 6px; border-radius: 6px; }
+  /* No filled button (ha-* charter): an outline on a see-through face; the padding is 1 px less than before the
+     outline, so the buttons keep their size. */
+  .more { all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500;
+          line-height: 16px; box-sizing: border-box; color: var(--primary-text-color); padding: 3px 9px; border-radius: 18px; background: transparent;
+          border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
   .more .icon { width: 16px; height: 16px; }
-  .more:hover { color: var(--primary-text-color); }
+  .more:hover { background: color-mix(in srgb, var(--bt-accent) 8%, transparent); border-color: color-mix(in srgb, var(--bt-accent) 40%, transparent); }
   .more:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .empty { padding: 4px 2px; font-size: 13px; color: var(--secondary-text-color); }
 
   /* ── Range: scanner pills ── */
-  .pill { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-          font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; color: var(--secondary-text-color);
-          box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
-  .pill[aria-pressed="true"] { color: var(--bt-accent); background: color-mix(in srgb, var(--bt-accent) 12%, transparent);
-          box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bt-accent) 60%, transparent); }
+  .pill { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 18px; box-sizing: border-box;
+          font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; color: var(--primary-text-color); background: transparent;
+          border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+  .pill:hover { background: color-mix(in srgb, var(--bt-accent) 8%, transparent); border-color: color-mix(in srgb, var(--bt-accent) 40%, transparent); }
+  /* The scanner shown: an accent outline, its text in the accent mixed with the text color, never a filled face. */
+  .pill[aria-pressed="true"] { border-color: color-mix(in srgb, var(--bt-accent) 60%, transparent);
+          color: color-mix(in srgb, var(--bt-accent) 40%, var(--primary-text-color, #212121)); }
   .pill:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .pill .pd { width: 6px; height: 6px; border-radius: 50%; background: var(--bt-ok); } .pill .pd.off { background: var(--bt-alert); }
 
@@ -233,10 +238,10 @@ export const FULL_STYLE = `
   .heard .hv { color: var(--secondary-text-color); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .dl { font-size: 11px; font-weight: 500; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em; }
   .actions { display: flex; justify-content: flex-end; }
-  .btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 12px;
-         font-size: 13px; font-weight: 500; line-height: 16px; box-sizing: border-box; max-width: 100%;
-         background: color-mix(in srgb, var(--bt-accent) 14%, transparent); color: color-mix(in srgb, var(--bt-accent) 70%, var(--primary-text-color, #212121)); }
-  .btn:hover { background: color-mix(in srgb, var(--bt-accent) 22%, transparent); }
+  .btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 18px; padding: 5px 11px;
+         font-size: 13px; font-weight: 500; line-height: 16px; box-sizing: border-box; max-width: 100%; background: transparent;
+         border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--primary-text-color); }
+  .btn:hover { background: color-mix(in srgb, var(--bt-accent) 8%, transparent); border-color: color-mix(in srgb, var(--bt-accent) 40%, transparent); }
   .btn:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .btn .icon { width: 16px; height: 16px; }
 `;
