@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 - 2026-12-10
+
+### Fixes
+- A local Bluetooth adapter (a USB dongle such as the CSR8510, a built-in radio) is no longer listed twice (#12): Home Assistant registers it as a device with its own address as a Bluetooth connection, so it showed both as an online scanner and as a device « not heard », counted as an issue. Its registry entry is now recognised as the scanner itself — identified by the Bluetooth integration with that address, or created by the scanner's config entry — and left out of the devices on both cards; it stays listed as a scanner, and the devices heard through it stay listed.
+
 ## 1.0.2 - 2026-11-30
 
 ### Fixes

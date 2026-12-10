@@ -17,6 +17,7 @@ const bt = load([
   "onEntries",
   "scannersOf",
   "devicesOf",
+  "isScannerDevice",
   "summaryOf",
   "scannerKind",
   "quality",
@@ -108,6 +109,30 @@ test("the devices: registered ones heard or not, their best scanner, connection,
   // Unregistered addresses on request only.
   assert.ok(bt.devicesOf(hass, { show_unregistered: true }, scanners, NOW).length > 10);
   assert.equal(bt.devicesOf(hass, { exclude: ["Toothbrush"] }, scanners, NOW).length, 9);
+});
+
+test("a local adapter's own registry device is its scanner, not a device it hears (#12)", async () => {
+  const hass = await withData({ healthy: true });
+  const scanners = bt.scannersOf(hass, {});
+  const devices = bt.devicesOf(hass, {}, scanners, NOW);
+  const hci = "00:1A:7D:DA:71:13";
+  // Still a scanner, online, named after its adapter; not listed again as a device, nor counted as one not heard.
+  assert.equal(scanners.find((s) => s.source === hci)?.online, true);
+  assert.equal(scanners.find((s) => s.source === hci)?.name, "hci0");
+  assert.equal(devices.some((d) => d.address === hci), false);
+  assert.equal(devices.length, 10);
+  const sum = bt.summaryOf(scanners, devices);
+  assert.equal(sum.missing, 0);
+  assert.equal(sum.issues, 0);
+  // Matched to the scanner itself only: by the Bluetooth integration's identifier, or by the scanner's config entry.
+  const adapter = hass.devices.dev_hci0;
+  assert.equal(bt.isScannerDevice(hci, adapter), true);
+  assert.equal(bt.isScannerDevice(hci, { ...adapter, identifiers: [] }), true, "its config entry is the scanner's");
+  assert.equal(bt.isScannerDevice(hci, { ...adapter, identifiers: [], config_entries: ["entry_other"] }), false);
+  // A device with a Bluetooth connection of its own (heard through the adapter) stays listed.
+  assert.equal(bt.isScannerDevice("A4:C1:38:5D:2E:91", hass.devices.dev_thermo), false);
+  // Not identified by the Bluetooth integration, and its address no scanner's: a device like any other.
+  assert.equal(bt.isScannerDevice("AA:BB:CC:DD:EE:FF", { identifiers: [["bthome", "AA:BB:CC:DD:EE:FF"]], config_entries: ["bt_001a7dda7113"] }), false);
 });
 
 test("a device sending the same data stays heard until Home Assistant says it is gone (#4)", async () => {

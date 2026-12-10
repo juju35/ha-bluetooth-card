@@ -439,6 +439,19 @@ export const scannersOf = (hass, config = {}) => {
   return out.filter((s) => !exclude.has(s.source) && !exclude.has(String(s.name).toUpperCase()));
 };
 
+// A scanner's own device: Home Assistant's Bluetooth integration registers each local adapter (a USB dongle, a
+// built-in radio) as a device with its address as a Bluetooth connection, so the adapter would be listed again among
+// the devices it hears — never advertising, hence "not heard" (#12). Left out only when the registry entry is the
+// scanner itself: identified by the Bluetooth integration with that very address, or created by the scanner's own
+// config entry; a device heard through a scanner has an address of its own and stays listed.
+export const isScannerDevice = (address, device) => {
+  if (!device) return false;
+  const own = (device.identifiers || []).some((i) => Array.isArray(i) && i[0] === "bluetooth" && normMac(i[1]) === address);
+  if (own) return true;
+  const entry = store.entries.get(address)?.entry_id;
+  return !!entry && store.scanners.has(address) && (device.config_entries || []).includes(entry);
+};
+
 // Every device the card lists: the devices of the registry with a Bluetooth address (heard or not), and, with
 // `show_unregistered`, every other address heard. `level`: alert when a registered device is not heard (never
 // heard since the card opened, or gone for Home Assistant) and is not quiet (see above), warn when its signal is
@@ -456,6 +469,7 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
   const out = [];
   for (const address of addrs) {
     const device = bt.get(address) || null;
+    if (isScannerDevice(address, device)) continue;
     const ad = store.ads.get(address) || null;
     // An address outside the registry that Home Assistant no longer hears (a phone's rotating address…): forgotten.
     if (!device && ad?.gone) {
