@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 - 2026-12-10
+
+### Fixes
+- Passive Bluetooth devices are listed again (#14, #15): since 1.0.3, BTHome devices (Shelly BLU…), Govee, Xiaomi, Inkbird and every other device of a passive Bluetooth integration were taken for a scanner's own device and left out, because Home Assistant registers them with a `bluetooth` identifier — the one 1.0.3 relied on to recognise a local adapter. A scanner's own device is now recognised only by the address a scanner hears with (a scanner or a Bluetooth config entry) or by being created by a Bluetooth config entry, so a local adapter and a proxy are still listed once, as scanners.
 ## 1.0.3 - 2026-12-10
 
 ### Fixes

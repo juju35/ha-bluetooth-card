@@ -18,7 +18,7 @@ const [HCI, LR, GAR, KIT, GDN] = SCANNERS.map((s) => s.source);
 // The devices of the registry: id, name, maker, model, address, main entity, what each scanner hears ([source, rssi,
 // seconds ago]; the best first), connected through (a source), and `stale` (last heard, in seconds, long ago).
 const DEVICES = [
-  { id: "dev_thermo", name: "Bedroom thermometer", maker: "Xiaomi", model: "LYWSD03MMC", address: "A4:C1:38:5D:2E:91",
+  { id: "dev_thermo", passive: true, name: "Bedroom thermometer", maker: "Xiaomi", model: "LYWSD03MMC", address: "A4:C1:38:5D:2E:91",
     entity: ["sensor.bedroom_thermometer_temperature", "21.4", { device_class: "temperature", unit_of_measurement: "°C" }], heard: [[LR, -58, 8], [HCI, -74, 40], [KIT, -81, 90]] },
   { id: "dev_lock", name: "Front door lock", maker: "Nuki", model: "Smart Lock 4.0", address: "54:D2:72:A1:0C:3F",
     entity: ["lock.front_door", "locked", {}], heard: [[LR, -64, 2], [GAR, -77, 30]], via: LR },
@@ -26,16 +26,16 @@ const DEVICES = [
     entity: ["cover.office_blinds", "open", { device_class: "blind" }], heard: [[GAR, -66, 3]], via: GAR },
   { id: "dev_brush", name: "Toothbrush", maker: "Oral-B", model: "iO Series 9", address: "60:4B:5A:2C:11:08",
     entity: ["sensor.toothbrush_state", "idle", {}], heard: [[HCI, -71, 60]] },
-  { id: "dev_scale", name: "Bathroom scale", maker: "Xiaomi", model: "Mi Body Composition Scale 2", address: "5C:CA:D3:70:4A:12",
+  { id: "dev_scale", passive: true, name: "Bathroom scale", maker: "Xiaomi", model: "Mi Body Composition Scale 2", address: "5C:CA:D3:70:4A:12",
     entity: ["sensor.bathroom_scale_mass", "71.2", { device_class: "weight", unit_of_measurement: "kg" }], heard: [[LR, -67, 140], [HCI, -79, 200]] },
   { id: "dev_tag", name: "Car key tag", maker: "Chipolo", model: "ONE", address: "D0:3E:7D:12:88:5A",
     entity: ["device_tracker.car_key_tag", "home", {}], heard: [[GAR, -88, 30]] },
   // Heard by the garden proxy a few minutes ago: on the local adapter (fallback) while it is offline.
-  { id: "dev_plant", name: "Plant sensor", maker: "Xiaomi", model: "Mi Flora", address: "C4:7C:8D:6A:3B:20",
+  { id: "dev_plant", passive: true, name: "Plant sensor", maker: "Xiaomi", model: "Mi Flora", address: "C4:7C:8D:6A:3B:20",
     entity: ["sensor.plant_sensor_moisture", "34", { device_class: "moisture", unit_of_measurement: "%" }], heard: [[HCI, -89, 20], [GDN, -76, 200]], garden: [[GDN, -72, 20]] },
-  { id: "dev_pool", name: "Pool thermometer", maker: "Inkbird", model: "IBS-P01B", address: "49:42:08:00:66:1D",
+  { id: "dev_pool", passive: true, name: "Pool thermometer", maker: "Inkbird", model: "IBS-P01B", address: "49:42:08:00:66:1D",
     entity: ["sensor.pool_thermometer_temperature", "24.8", { device_class: "temperature", unit_of_measurement: "°C" }], heard: [[HCI, -91, 25], [GDN, -80, 180]], garden: [[GDN, -70, 15]] },
-  { id: "dev_greenhouse", name: "Greenhouse sensor", maker: "Govee", model: "H5075", address: "A4:C1:38:0F:72:44",
+  { id: "dev_greenhouse", passive: true, name: "Greenhouse sensor", maker: "Govee", model: "H5075", address: "A4:C1:38:0F:72:44",
     entity: ["sensor.greenhouse_humidity", "68", { device_class: "humidity", unit_of_measurement: "%" }], heard: [[HCI, -87, 50], [GDN, -78, 170]], garden: [[GDN, -66, 10]] },
   // Not heard for 3 hours (unless `healthy`).
   { id: "dev_door", name: "Garage door sensor", maker: "SwitchBot", model: "Contact Sensor", address: "F1:22:83:4C:5D:6E",
@@ -60,7 +60,10 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
   for (const d of DEVICES) {
     devices[d.id] = {
       id: d.id, name: d.name, name_by_user: null, manufacturer: d.maker, model: d.model, sw_version: null,
-      connections: [["bluetooth", d.address]], identifiers: [], config_entries: [`entry_${d.id}`], via_device_id: null, area_id: null, disabled_by: null,
+      // A passive device of a Bluetooth integration (Xiaomi, Inkbird, Govee, BTHome…) carries the Bluetooth domain in
+      // its identifiers, as Home Assistant's passive update processor registers it (#14, #15).
+      connections: [["bluetooth", d.address]], identifiers: d.passive ? [["bluetooth", d.address]] : [], config_entries: [`entry_${d.id}`],
+      via_device_id: null, area_id: null, disabled_by: null,
     };
     const [eid, value, attributes] = d.entity;
     // Gone for Home Assistant (unless `healthy`): its integration marks its entities unavailable too.
@@ -68,12 +71,12 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
     states[eid] = { entity_id: eid, state, attributes: { friendly_name: d.name, ...attributes }, last_changed: new Date(NOW - 600000).toISOString(), last_updated: new Date(NOW - 60000).toISOString() };
     entities[eid] = { entity_id: eid, device_id: d.id, platform: "mock", labels: [] };
   }
-  // The local adapter's own device, as the Bluetooth integration registers it: its address as a Bluetooth connection
-  // and an identifier, created by its config entry (#12) — the scanner, never one of the devices it hears.
+  // The local adapter's own device, as the Bluetooth integration registers it: its address as a Bluetooth connection,
+  // no identifier, created by its config entry (#12) — the scanner, never one of the devices it hears.
   const local = SCANNERS.find((s) => s.type === "usb");
   devices.dev_hci0 = {
     id: "dev_hci0", name: local.name, name_by_user: null, manufacturer: "Cambridge Silicon Radio", model: "CSR8510 A10", sw_version: null,
-    connections: [["bluetooth", local.source]], identifiers: [["bluetooth", local.source]], config_entries: [`bt_${local.source.replace(/:/g, "").toLowerCase()}`],
+    connections: [["bluetooth", local.source]], identifiers: [], config_entries: [`bt_${local.source.replace(/:/g, "").toLowerCase()}`],
     via_device_id: null, area_id: null, disabled_by: null,
   };
   // The proxies' own devices (ESPHome and Shelly), by their MAC connection.

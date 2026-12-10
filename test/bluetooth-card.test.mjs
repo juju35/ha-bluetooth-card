@@ -128,21 +128,63 @@ test("a local adapter's own registry device is its scanner, not a device it hear
   const lr = "A8:42:E3:5C:10:4E";
   assert.equal(devices.some((d) => d.address === lr), false);
   assert.equal(scanners.find((s) => s.source === lr)?.kind, "esphome");
-  // Matched to the scanner itself only: the Bluetooth integration's identifier, or a scanner's own address.
+  // Matched to the scanner itself only: a scanner's own address, or a device of a Bluetooth config entry.
   const adapter = hass.devices.dev_hci0;
   assert.equal(bt.isScannerDevice(hci, adapter), true);
-  assert.equal(bt.isScannerDevice(hci, { ...adapter, identifiers: [] }), true, "the address a scanner hears with");
   // A device with a Bluetooth connection of its own (heard through a scanner) stays listed.
   assert.equal(bt.isScannerDevice("A4:C1:38:5D:2E:91", hass.devices.dev_thermo), false);
-  assert.equal(bt.isScannerDevice("AA:BB:CC:DD:EE:FF", { identifiers: [["bthome", "AA:BB:CC:DD:EE:FF"]], config_entries: ["bt_001a7dda7113"] }), false);
-  // Before the scanners are known: the local adapter is still recognised by its identifier.
+  assert.equal(bt.isScannerDevice("AA:BB:CC:DD:EE:FF", { identifiers: [["bthome", "AA:BB:CC:DD:EE:FF"]], config_entries: ["bthome_aabb"] }), false);
+  // Before the scanners are known: the local adapter is still recognised by its Bluetooth config entry.
   const saved = new Map(bt.store.scanners);
-  const savedEntries = new Map(bt.store.entries);
+  bt.store.scanners.clear();
+  assert.equal(bt.isScannerDevice("00:1A:7D:DA:71:99", adapter), true, "an adapter whose address changed");
+  for (const [k, v] of saved) bt.store.scanners.set(k, v);
+});
+
+test("passive devices of Bluetooth integrations (BTHome, Shelly BLU, Govee) stay listed (#14, #15)", async () => {
+  const hass = await withData({ healthy: true });
+  // As Home Assistant's passive update processor registers them: the Bluetooth domain in their identifiers, their
+  // address as a Bluetooth connection, created by their own integration's config entry; heard, not connectable,
+  // through the Shelly passive scanner and the local adapter.
+  const passive = [
+    { id: "dev_blu_door", name: "Shelly BLU Door/Window", maker: "Shelly", model: "BLU Door/Window", address: "38:39:8F:A1:22:01", entry: "bthome_01" },
+    { id: "dev_blu_button", name: "Shelly BLU Button1", maker: "Shelly", model: "BLU Button1", address: "B0:C7:DE:11:45:9A", entry: "bthome_02" },
+    { id: "dev_govee", name: "Govee H5179", maker: "Govee", model: "H5179", address: "A4:C1:38:7B:90:3C", entry: "govee_ble_01" },
+  ];
+  const devices = { ...hass.devices };
+  for (const p of passive)
+    devices[p.id] = {
+      id: p.id, name: p.name, name_by_user: null, manufacturer: p.maker, model: p.model, sw_version: null,
+      connections: [["bluetooth", p.address]], identifiers: [["bluetooth", p.address]], config_entries: [p.entry], via_device_id: null, area_id: null, disabled_by: null,
+    };
+  const h = { ...hass, devices };
+  const t = NOW / 1000 - 5;
+  bt.onAdvertisements(
+    { add: passive.map((p) => ({ address: p.address, name: p.name, rssi: -70, source: "34:94:54:7A:0B:D2", connectable: false, time: t })) },
+    NOW,
+  );
+  const scanners = bt.scannersOf(h, {});
+  const list = bt.devicesOf(h, {}, scanners, NOW);
+  for (const p of passive) {
+    assert.equal(bt.isScannerDevice(p.address, devices[p.id]), false, p.name);
+    const d = list.find((x) => x.address === p.address);
+    assert.ok(d, `${p.name} listed`);
+    assert.equal(d.registered, true);
+    assert.equal(d.stale, false);
+    assert.equal(d.connectable, false);
+    assert.equal(d.sourceName, "Kitchen Plus Plug");
+  }
+  // The mock's own passive devices (Xiaomi, Inkbird, Govee) too, and the local adapter still left out.
+  for (const a of ["A4:C1:38:5D:2E:91", "49:42:08:00:66:1D", "A4:C1:38:0F:72:44"]) assert.ok(list.some((x) => x.address === a), a);
+  assert.equal(list.some((x) => x.address === "00:1A:7D:DA:71:13"), false);
+  assert.equal(list.length, 13);
+  // Nothing known yet (no scanner, no config entry): a passive device is never taken for a scanner.
+  const saved = [new Map(bt.store.scanners), new Map(bt.store.entries)];
   bt.store.scanners.clear();
   bt.store.entries.clear();
-  assert.equal(bt.isScannerDevice(hci, adapter), true);
-  for (const [k, v] of saved) bt.store.scanners.set(k, v);
-  for (const [k, v] of savedEntries) bt.store.entries.set(k, v);
+  for (const p of passive) assert.equal(bt.isScannerDevice(p.address, devices[p.id]), false, p.name);
+  for (const [k, v] of saved[0]) bt.store.scanners.set(k, v);
+  for (const [k, v] of saved[1]) bt.store.entries.set(k, v);
 });
 
 test("a device sending the same data stays heard until Home Assistant says it is gone (#4)", async () => {
