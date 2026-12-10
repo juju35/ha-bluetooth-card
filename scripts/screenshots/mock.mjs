@@ -68,11 +68,21 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
     states[eid] = { entity_id: eid, state, attributes: { friendly_name: d.name, ...attributes }, last_changed: new Date(NOW - 600000).toISOString(), last_updated: new Date(NOW - 60000).toISOString() };
     entities[eid] = { entity_id: eid, device_id: d.id, platform: "mock", labels: [] };
   }
+  // The local adapter's own device, as the Bluetooth integration registers it: its address as a Bluetooth connection
+  // and an identifier, created by its config entry (#12) — the scanner, never one of the devices it hears.
+  const local = SCANNERS.find((s) => s.type === "usb");
+  devices.dev_hci0 = {
+    id: "dev_hci0", name: local.name, name_by_user: null, manufacturer: "Cambridge Silicon Radio", model: "CSR8510 A10", sw_version: null,
+    connections: [["bluetooth", local.source]], identifiers: [["bluetooth", local.source]], config_entries: [`bt_${local.source.replace(/:/g, "").toLowerCase()}`],
+    via_device_id: null, area_id: null, disabled_by: null,
+  };
   // The proxies' own devices (ESPHome and Shelly), by their MAC connection.
   for (const s of SCANNERS)
     if (s.maker) {
       const id = `dev_${s.source.replace(/:/g, "").toLowerCase()}`;
-      devices[id] = { id, name: s.name, name_by_user: null, manufacturer: s.maker, model: s.maker === "Shelly" ? "Plus Plug S" : "ESP32 Bluetooth proxy", connections: [["mac", s.source]], identifiers: [], config_entries: [], disabled_by: null };
+      // ESPHome also lists the proxy's Bluetooth address (#12): the scanner, not a device it hears.
+      const connections = s.maker === "Espressif" ? [["mac", s.source], ["bluetooth", s.source]] : [["mac", s.source]];
+      devices[id] = { id, name: s.name, name_by_user: null, manufacturer: s.maker, model: s.maker === "Shelly" ? "Plus Plug S" : "ESP32 Bluetooth proxy", connections, identifiers: [], config_entries: [`esphome_${id}`], disabled_by: null };
     }
   const online = SCANNERS.filter((s) => healthy || !s.down);
   const entries = SCANNERS.map((s) => ({
