@@ -80,7 +80,9 @@ export const mockHass = ({ dark = false, healthy = false, admin = true } = {}) =
   for (const s of SCANNERS)
     if (s.maker) {
       const id = `dev_${s.source.replace(/:/g, "").toLowerCase()}`;
-      devices[id] = { id, name: s.name, name_by_user: null, manufacturer: s.maker, model: s.maker === "Shelly" ? "Plus Plug S" : "ESP32 Bluetooth proxy", connections: [["mac", s.source]], identifiers: [], config_entries: [], disabled_by: null };
+      // ESPHome also lists the proxy's Bluetooth address (#12): the scanner, not a device it hears.
+      const connections = s.maker === "Espressif" ? [["mac", s.source], ["bluetooth", s.source]] : [["mac", s.source]];
+      devices[id] = { id, name: s.name, name_by_user: null, manufacturer: s.maker, model: s.maker === "Shelly" ? "Plus Plug S" : "ESP32 Bluetooth proxy", connections, identifiers: [], config_entries: [`esphome_${id}`], disabled_by: null };
     }
   const online = SCANNERS.filter((s) => healthy || !s.down);
   const entries = SCANNERS.map((s) => ({

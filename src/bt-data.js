@@ -440,16 +440,16 @@ export const scannersOf = (hass, config = {}) => {
 };
 
 // A scanner's own device: Home Assistant's Bluetooth integration registers each local adapter (a USB dongle, a
-// built-in radio) as a device with its address as a Bluetooth connection, so the adapter would be listed again among
-// the devices it hears — never advertising, hence "not heard" (#12). Left out only when the registry entry is the
-// scanner itself: identified by the Bluetooth integration with that very address, or created by the scanner's own
-// config entry; a device heard through a scanner has an address of its own and stays listed.
+// built-in radio) as a device with its address as a Bluetooth connection, and ESPHome (and Shelly) add a proxy's
+// Bluetooth address to its device's connections — so the scanner would be listed again among the devices it hears,
+// never advertising, hence "not heard" (#12). Left out only when the registry entry is the scanner itself: identified
+// by the Bluetooth integration with that very address (even before the scanners are known), or holding the address
+// a scanner hears with — a scanner's own radio address; a device heard through a scanner has an address of its own
+// and stays listed.
 export const isScannerDevice = (address, device) => {
   if (!device) return false;
-  const own = (device.identifiers || []).some((i) => Array.isArray(i) && i[0] === "bluetooth" && normMac(i[1]) === address);
-  if (own) return true;
-  const entry = store.entries.get(address)?.entry_id;
-  return !!entry && store.scanners.has(address) && (device.config_entries || []).includes(entry);
+  if ((device.identifiers || []).some((i) => Array.isArray(i) && i[0] === "bluetooth" && normMac(i[1]) === address)) return true;
+  return store.scanners.has(address) || store.entries.has(address);
 };
 
 // Every device the card lists: the devices of the registry with a Bluetooth address (heard or not), and, with

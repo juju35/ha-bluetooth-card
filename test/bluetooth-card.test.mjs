@@ -124,15 +124,25 @@ test("a local adapter's own registry device is its scanner, not a device it hear
   const sum = bt.summaryOf(scanners, devices);
   assert.equal(sum.missing, 0);
   assert.equal(sum.issues, 0);
-  // Matched to the scanner itself only: by the Bluetooth integration's identifier, or by the scanner's config entry.
+  // An ESPHome proxy listing its Bluetooth address: a scanner too, named and typed from its device, not a device.
+  const lr = "A8:42:E3:5C:10:4E";
+  assert.equal(devices.some((d) => d.address === lr), false);
+  assert.equal(scanners.find((s) => s.source === lr)?.kind, "esphome");
+  // Matched to the scanner itself only: the Bluetooth integration's identifier, or a scanner's own address.
   const adapter = hass.devices.dev_hci0;
   assert.equal(bt.isScannerDevice(hci, adapter), true);
-  assert.equal(bt.isScannerDevice(hci, { ...adapter, identifiers: [] }), true, "its config entry is the scanner's");
-  assert.equal(bt.isScannerDevice(hci, { ...adapter, identifiers: [], config_entries: ["entry_other"] }), false);
-  // A device with a Bluetooth connection of its own (heard through the adapter) stays listed.
+  assert.equal(bt.isScannerDevice(hci, { ...adapter, identifiers: [] }), true, "the address a scanner hears with");
+  // A device with a Bluetooth connection of its own (heard through a scanner) stays listed.
   assert.equal(bt.isScannerDevice("A4:C1:38:5D:2E:91", hass.devices.dev_thermo), false);
-  // Not identified by the Bluetooth integration, and its address no scanner's: a device like any other.
   assert.equal(bt.isScannerDevice("AA:BB:CC:DD:EE:FF", { identifiers: [["bthome", "AA:BB:CC:DD:EE:FF"]], config_entries: ["bt_001a7dda7113"] }), false);
+  // Before the scanners are known: the local adapter is still recognised by its identifier.
+  const saved = new Map(bt.store.scanners);
+  const savedEntries = new Map(bt.store.entries);
+  bt.store.scanners.clear();
+  bt.store.entries.clear();
+  assert.equal(bt.isScannerDevice(hci, adapter), true);
+  for (const [k, v] of saved) bt.store.scanners.set(k, v);
+  for (const [k, v] of savedEntries) bt.store.entries.set(k, v);
 });
 
 test("a device sending the same data stays heard until Home Assistant says it is gone (#4)", async () => {
