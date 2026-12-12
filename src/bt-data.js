@@ -442,14 +442,18 @@ export const scannersOf = (hass, config = {}) => {
 // A scanner's own device: Home Assistant's Bluetooth integration registers each local adapter (a USB dongle, a
 // built-in radio) as a device with its address as a Bluetooth connection, and ESPHome (and Shelly) add a proxy's
 // Bluetooth address to its device's connections — so the scanner would be listed again among the devices it hears,
-// never advertising, hence "not heard" (#12). Left out only when the registry entry is the scanner itself: identified
-// by the Bluetooth integration with that very address (even before the scanners are known), or holding the address
-// a scanner hears with — a scanner's own radio address; a device heard through a scanner has an address of its own
-// and stays listed.
+// never advertising, hence "not heard" (#12). Left out only when the registry entry is the scanner itself: holding
+// the address a scanner hears with (its own radio address, a scanner or a Bluetooth config entry), or created by a
+// Bluetooth config entry (an adapter whose address changed). Not by a `["bluetooth", address]` identifier: every
+// passive device of a Bluetooth integration (BTHome and Shelly BLU, Govee, Xiaomi, Inkbird…) carries one, as Home
+// Assistant's passive update processor names them after the Bluetooth domain (#14, #15); the adapter has none.
 export const isScannerDevice = (address, device) => {
   if (!device) return false;
-  if ((device.identifiers || []).some((i) => Array.isArray(i) && i[0] === "bluetooth" && normMac(i[1]) === address)) return true;
-  return store.scanners.has(address) || store.entries.has(address);
+  if (store.scanners.has(address) || store.entries.has(address)) return true;
+  const own = device.config_entries || [];
+  if (!own.length) return false;
+  for (const e of store.entries.values()) if (e.entry_id && own.includes(e.entry_id)) return true;
+  return false;
 };
 
 // Every device the card lists: the devices of the registry with a Bluetooth address (heard or not), and, with
