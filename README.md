@@ -117,6 +117,7 @@ columns: 2
 max_devices: 12
 weak_rssi: -85
 sleepy_timeout: 24
+offline_grace_hours: 48
 show_range: true
 show_unregistered: false
 illustration: true
@@ -147,6 +148,7 @@ zoom: true
 | `max_devices` | both | `12` | Tiles shown before **Show all** |
 | `weak_rssi` | both | `-85` | A device heard below this signal (dBm) is weak (amber tile, red on the radar) |
 | `sleepy_timeout` | both | `24` | Hours a sleepy battery device (Shelly BLU, BTHome…) may go unheard by the Bluetooth stack, its entities still available, before it is « not heard » (see [Devices](#devices)) |
+| `offline_grace_hours` | both | `0` | Hours after a device was last heard during which, once « not heard », it stays amber (« Recently offline ») and is not counted as an issue: useful for devices switched off for a while. `sleepy_timeout` comes first, for a device whose entities are still available: a grace period shorter than it changes nothing for such a device. `0` reports it at once; never applied to a scanner |
 | `show_range` | both | `true` | The **Range** tab; `false` keeps the devices alone, without tabs |
 | `show_unregistered` | both | `false` | Also list the addresses heard that are not in the device registry (phones, neighbours' tags…) |
 | `illustration` | both | `true` | The animated banner as header; `false` for a classic header with a round icon |

@@ -18,6 +18,7 @@ import { num } from "./helpers.js";
 // unavailable. A registered device the stack no longer hears is therefore quiet (fine, off the range, with the time
 // it was last heard) while its radio entities are not all unavailable AND it was last heard within `sleepy_timeout`
 // hours; past that, or with all of them unavailable (or none), it is "not heard".
+// With `offline_grace_hours`, a registered device not heard for less than that is in `grace`: amber, not an issue.
 export const REFRESH_MS = 60 * 1000;
 // The default delay (hours) a quiet device may go unheard before it is "not heard".
 export const SLEEPY_TIMEOUT_H = 24;
@@ -332,22 +333,26 @@ export const radioEntities = (hass, device) => {
 // Whether Home Assistant keeps a device available, from its radio entities: true when one of them is not
 // "unavailable", false when all are, null when it has none with a state. `last`: the latest time one of them was
 // updated (the frontend's states carry last_changed and last_updated only, not last_reported).
+// `lostAt`: the latest time one of them turned unavailable.
 export const deviceAvailability = (hass, device) => {
   const states = hass?.states || {};
   let available = null;
   let last = null;
+  let lostAt = null;
   for (const e of radioEntities(hass, device)) {
     const st = states[e.entity_id];
     if (!st) continue;
     if (st.state === "unavailable") {
       available ??= false;
+      const at = Date.parse(st.last_changed || "");
+      if (Number.isFinite(at) && (lostAt === null || at > lostAt)) lostAt = at;
       continue;
     }
     available = true;
     const t = Date.parse(st.last_updated || "");
     if (Number.isFinite(t) && (last === null || t > last)) last = t;
   }
-  return { available, last };
+  return { available, last, lostAt };
 };
 
 // Domains a device's main entity is taken from, the first first; then the sensors (a battery last).
@@ -464,6 +469,7 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
   const { bt } = btRegistry(hass);
   const weak = num(config.weak_rssi) ?? -85;
   const sleepyMs = (num(config.sleepy_timeout) ?? SLEEPY_TIMEOUT_H) * 3600 * 1000;
+  const graceMs = (num(config.offline_grace_hours) ?? 0) * 3600 * 1000;
   const byScanner = new Map(scanners.map((s) => [s.source, s]));
   const connected = new Map();
   for (const [source, a] of store.alloc) for (const addr of a.allocated) connected.set(addr, source);
@@ -491,6 +497,10 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
     const last = Math.max(ad?.time ?? 0, avail?.last ?? 0) || null;
     const quiet = !!avail?.available && last !== null && now - last <= sleepyMs;
     const stale = lost && !quiet;
+    // Home Assistant's history leaves out an address it forgot: without a last time heard, when its entities turned
+    // unavailable tells.
+    const lostAt = last ?? avail?.lostAt ?? null;
+    const grace = stale && !!device && lostAt !== null && now - lostAt < graceMs;
     const time = lost && device ? last : (ad?.time ?? null);
     const via = connected.get(address) || null;
     const heard = !lost
@@ -522,8 +532,9 @@ export const devicesOf = (hass, config = {}, scanners = [], now = Date.now()) =>
       registered: !!device,
       stale,
       quiet,
+      grace,
       weak: !lost && rssi !== null && rssi < weak,
-      level: stale ? (device ? "alert" : "na") : rssi !== null && rssi < weak ? "warn" : "ok",
+      level: grace ? "warn" : stale ? (device ? "alert" : "na") : rssi !== null && rssi < weak ? "warn" : "ok",
     });
   }
   return out;
@@ -535,7 +546,8 @@ export const summaryOf = (scanners, devices) => {
   const offline = scanners.length - up.length;
   const slotsTotal = up.reduce((n, s) => n + s.slots.total, 0);
   const slotsUsed = up.reduce((n, s) => n + s.slots.used, 0);
-  const missing = devices.filter((d) => d.registered && d.stale).length;
+  const missing = devices.filter((d) => d.registered && d.stale && !d.grace).length;
+  const recent = devices.filter((d) => d.grace).length;
   const weak = devices.filter((d) => d.weak).length;
   const connected = devices.filter((d) => d.connected).length;
   const full = up.filter((s) => s.full).length;
@@ -549,6 +561,7 @@ export const summaryOf = (scanners, devices) => {
     heard: devices.filter((d) => !d.stale).length,
     all: [...store.ads.values()].filter((d) => !d.gone).length,
     missing,
+    recent,
     weak,
     connected,
     full,

@@ -617,3 +617,30 @@ test("the cards render the same whatever the real clock says: every time comes f
   assert.ok(now.every((html) => html.length > 0));
   assert.deepEqual(await renders(2 * 24 * 3600 * 1000), now);
 });
+
+test("offline_grace_hours: a device not heard for less than that is amber and no issue, red past it; scanners never wait", async () => {
+  const hass = await withData();
+  const scanners = bt.scannersOf(hass, {});
+  const of = (hours, now = NOW) => bt.devicesOf(hass, { offline_grace_hours: hours }, scanners, now).find((d) => d.name === "Garage door sensor");
+  // Last heard 3 h ago.
+  assert.equal(of(0).level, "alert");
+  assert.equal(of(3).level, "alert");
+  assert.equal(of(4).level, "warn");
+  assert.equal(of(4).stale, true);
+  assert.equal(of(4, NOW + 3600 * 1000).level, "alert");
+  const s = bt.summaryOf(scanners, bt.devicesOf(hass, { offline_grace_hours: 4 }, scanners, NOW));
+  assert.deepEqual([s.missing, s.recent, s.offline, s.issues], [0, 1, 1, 1]);
+  const t = text(render(card(bt.BluetoothCard, { offline_grace_hours: 4 }, hass)));
+  assert.match(t, /1 scanner offline Recently offline: 1/);
+  assert.match(t, /not heard for 3 h/);
+  assert.match(text(render(card(bt.BluetoothMiniCard, { offline_grace_hours: 4 }, hass))), /Recently offline: 1/);
+  // Never heard since the card opened: when its entities turned unavailable tells.
+  const addr = "A4:C1:38:5D:2E:91";
+  bt.store.ads.delete(addr);
+  const id = "sensor.bedroom_thermometer_temperature";
+  for (const [k, st] of Object.entries(hass.states)) if (hass.entities[k]?.device_id === hass.entities[id].device_id) hass.states[k] = { ...st, state: "unavailable", last_changed: new Date(NOW - 3600 * 1000).toISOString() };
+  const lone = (hours) => bt.devicesOf(hass, { offline_grace_hours: hours }, scanners, NOW).find((d) => d.address === addr);
+  assert.equal(lone(1).level, "alert");
+  assert.equal(lone(2).level, "warn");
+  assert.equal(lone(2).lastSeen, null);
+});
