@@ -336,6 +336,7 @@ export class BluetoothCard extends HTMLElement {
     const chips = [this._chip("ok", this._t("scanners_online", { n: this._num(s.up), total: this._num(s.scanners) }))];
     if (s.offline) chips.push(this._chip("alert", this._p("scanners_offline", s.offline)));
     if (s.missing) chips.push(this._chip("alert", this._p("not_heard_n", s.missing)));
+    if (s.recent) chips.push(this._chip("warn", this._t("recently_offline", { n: this._num(s.recent) })));
     if (s.full) chips.push(this._chip("warn", this._t("slots_full")));
     return `<div class="status">${chips.join("")}</div>`;
   }
@@ -384,7 +385,7 @@ export class BluetoothCard extends HTMLElement {
   _devicesTab() {
     const max = Math.max(1, Math.round(num(this._config.max_devices) ?? 12));
     const items = this._items();
-    const of = { all: items, scanners: items.filter((x) => x.type === "scanner"), devices: items.filter((x) => x.type === "device"), attention: items.filter((x) => x.level !== "ok") };
+    const of = { all: items, scanners: items.filter((x) => x.type === "scanner"), devices: items.filter((x) => x.type === "device"), attention: items.filter((x) => x.level !== "ok" && !x.grace) };
     const f = of[this._filter] ? this._filter : "all";
     const list = of[f];
     const shown = this._showAll ? list : list.slice(0, max);

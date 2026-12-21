@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-21
+
+### Features
+- `offline_grace_hours`: a device not heard for less than this many hours stays amber, under « Recently offline », and is not counted as an issue. `0` (the default) keeps the present behaviour; an offline scanner is always reported at once.
+
 ## 1.0.4 - 2026-12-10
 
 ### Fixes
