@@ -254,9 +254,20 @@ export class BluetoothCard extends HTMLElement {
     return `<span class="chip bst s-${this._level()}" role="img" title="${esc(text)}" aria-label="${esc(text)}"><span class="dot"></span><span class="txt">${esc(text)}</span></span>`;
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The banner's status pill, measured after each render and on a new width: beside the title when both fit whole,
   // else on its own line under the subtitle (the subtitle kept to one line), else its dot alone.
-  _fitPill() {
+  _measurePill() {
     for (const tl of this.shadowRoot?.querySelectorAll?.(".head .titles, .header .titles, .mhead") || []) {
       const row = tl.matches(".mhead") ? tl : tl.querySelector(".trow");
       const chips = row ? [...row.querySelectorAll(":scope > .bst")] : [];
