@@ -72,6 +72,7 @@ export default {
   show_unregistered: "Dispositivos não registados",
   show_title: "Mostrar título",
   show_subtitle: "Mostrar subtítulo",
+  animations: "Animações",
   illustration: "Ilustração",
   illustration_theme: "Tema da ilustração",
   theme_auto: "Automático (segue o tema)",

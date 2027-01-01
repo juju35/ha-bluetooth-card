@@ -72,6 +72,7 @@ export default {
   show_unregistered: "Uregistrerede enheder",
   show_title: "Vis titel",
   show_subtitle: "Vis undertitel",
+  animations: "Animationer",
   illustration: "Illustration",
   illustration_theme: "Illustrationens tema",
   theme_auto: "Automatisk (følger temaet)",

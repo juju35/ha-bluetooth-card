@@ -84,6 +84,7 @@ export default {
   show_unregistered: "Незареєстровані пристрої",
   show_title: "Показувати заголовок",
   show_subtitle: "Показувати підзаголовок",
+  animations: "Анімації",
   illustration: "Ілюстрація",
   illustration_theme: "Тема ілюстрації",
   theme_auto: "Автоматично (за темою)",

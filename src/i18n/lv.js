@@ -78,6 +78,7 @@ export default {
   show_unregistered: "Nereģistrētas ierīces",
   show_title: "Rādīt virsrakstu",
   show_subtitle: "Rādīt apakšvirsrakstu",
+  animations: "Animācijas",
   illustration: "Ilustrācija",
   illustration_theme: "Ilustrācijas tēma",
   theme_auto: "Automātiski (atbilst tēmai)",
