@@ -84,6 +84,7 @@ export default {
   show_unregistered: "Neregistrirane naprave",
   show_title: "Prikaži naslov",
   show_subtitle: "Prikaži podnaslov",
+  animations: "Animacije",
   illustration: "Ilustracija",
   illustration_theme: "Tema ilustracije",
   theme_auto: "Samodejno (sledi temi)",

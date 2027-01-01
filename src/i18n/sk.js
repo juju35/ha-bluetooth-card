@@ -84,6 +84,7 @@ export default {
   show_unregistered: "Neregistrované zariadenia",
   show_title: "Zobraziť názov",
   show_subtitle: "Zobraziť podnázov",
+  animations: "Animácie",
   illustration: "Ilustrácia",
   illustration_theme: "Motív ilustrácie",
   theme_auto: "Automaticky (podľa motívu)",

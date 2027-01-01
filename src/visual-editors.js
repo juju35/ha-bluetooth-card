@@ -4,7 +4,7 @@
 import { lang, t } from "./helpers.js";
 
 // Options on by default (left out of the YAML while on), and off by default (left out while off).
-export const ON_BY_DEFAULT = ["show_title", "show_subtitle", "show_range", "illustration", "zoom"];
+export const ON_BY_DEFAULT = ["show_title", "show_subtitle", "show_range", "illustration", "animations", "zoom"];
 export const OFF_BY_DEFAULT = ["show_unregistered"];
 export const DEFAULTS = { sort: "status", columns: 2, max_devices: 12, weak_rssi: -85, sleepy_timeout: 24, offline_grace_hours: 0, default_tab: "devices", illustration_theme: "auto" };
 export const LANGUAGES = [
@@ -31,7 +31,7 @@ export class BluetoothCardEditor extends HTMLElement {
 
   _schema() {
     const tr = (k) => t(this._hass, this._config, k);
-    const toggles = ["show_title", "show_subtitle", "show_range", "show_unregistered", "illustration"];
+    const toggles = ["show_title", "show_subtitle", "show_range", "show_unregistered", "illustration", "animations"];
     if (this.constructor.mini) toggles.push("zoom");
     return [
       { name: "title", selector: { text: {} } },

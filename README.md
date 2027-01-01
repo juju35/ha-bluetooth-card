@@ -155,6 +155,7 @@ zoom: true
 | `show_range` | both | `true` | The **Range** tab; `false` keeps the devices alone, without tabs |
 | `show_unregistered` | both | `false` | Also list the addresses heard that are not in the device registry (phones, neighbours' tags…) |
 | `illustration` | both | `true` | The animated banner as header; `false` for a classic header with a round icon |
+| `animations` | both | `true` | The animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | both | `auto` | `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `exclude` | both | — | **YAML only.** Devices left out: a list of names, Bluetooth addresses or device ids |
 | `exclude_scanners` | both | — | **YAML only.** Scanners left out: a list of names or addresses |
